@@ -20,7 +20,7 @@
 // Only the string keys are persisted. Give each effect a distinct live
 // type so preset staging never reuses a different engine at the same ID.
 enum class ChainBlockType { NAM, IR, INSERT, DELAY, ECHO, REVERB, CHORUS, FLANGER, PHASER,
-                            TREMOLO, ROTARY, OCTAVER, HARMONIZER, WHAMMY, ENVELOPE, VST3 };
+                            TREMOLO, ROTARY, OCTAVER, HARMONIZER, WHAMMY, ENVELOPE, EQUALIZER, VST3 };
 
 inline constexpr ChainBlockType effectBlockType(ChainEffect kind) {
   switch (kind) {
@@ -36,6 +36,7 @@ inline constexpr ChainBlockType effectBlockType(ChainEffect kind) {
     case ChainEffect::harmonizer: return ChainBlockType::HARMONIZER;
     case ChainEffect::whammy: return ChainBlockType::WHAMMY;
     case ChainEffect::envelope: return ChainBlockType::ENVELOPE;
+    case ChainEffect::equalizer: return ChainBlockType::EQUALIZER;
     case ChainEffect::none: break;
   }
   return ChainBlockType::INSERT;

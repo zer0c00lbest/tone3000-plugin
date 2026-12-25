@@ -211,4 +211,49 @@ TEST(TimeEffectsTest, InvalidControlsDoNotPoisonFeedbackOrIndexOutsideTheHistory
   }
 }
 
+TEST(TimeEffectsTest, EqualizerShapesTheThreeBandsAndCutsWithBypassAtTheEnds) {
+  const auto render = [](float hz, const EffectParams& p) {
+    TimeEffects fx;
+    fx.prepare(ChainEffect::equalizer, 48000);
+    Audio audio(2, 24000);
+    double inputPower = 0.0;
+    for (int i = 0; i < audio.getNumSamples(); ++i) {
+      const float sample = 0.1f * std::sin(juce::MathConstants<float>::twoPi * hz * i / 48000.0f);
+      audio.setSample(0, i, sample);
+      audio.setSample(1, i, sample);
+      if (i >= 12000) inputPower += static_cast<double>(sample) * sample;
+    }
+    fx.process(audio, p);
+    double outputPower = 0.0;
+    for (int i = 12000; i < audio.getNumSamples(); ++i) {
+      const float left = audio.getSample(0, i), right = audio.getSample(1, i);
+      outputPower += 0.5 * (static_cast<double>(left) * left + static_cast<double>(right) * right);
+    }
+    return std::sqrt(outputPower / inputPower);
+  };
+
+  const EffectParams flat = defaultEffectParams(ChainEffect::equalizer);
+  EXPECT_NEAR(render(1000.0f, flat), 1.0, 1.0e-6);
+
+  auto low = flat;
+  low.fxEqLow = 6.0f;
+  EXPECT_GT(render(60.0f, low), 1.6);
+
+  auto mid = flat;
+  mid.fxEqMid = 6.0f;
+  EXPECT_NEAR(render(800.0f, mid), 2.0, 0.08);
+
+  auto high = flat;
+  high.fxEqHigh = 6.0f;
+  EXPECT_GT(render(12000.0f, high), 1.6);
+
+  auto lowCut = flat;
+  lowCut.fxLowCut = 500.0f;
+  EXPECT_LT(render(60.0f, lowCut), 0.2);
+
+  auto highCut = flat;
+  highCut.fxHighCut = 2000.0f;
+  EXPECT_LT(render(8000.0f, highCut), 0.2);
+}
+
 }  // namespace

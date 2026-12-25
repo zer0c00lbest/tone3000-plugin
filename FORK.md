@@ -7,7 +7,8 @@ It starts from upstream `39e0060` and combines two upstream contributions by
 
 - [PR #402](https://github.com/tone-3000/tone3000-plugin/pull/402) — twelve built-in
   effect blocks: Delay, Tape Echo, Reverb, Chorus, Flanger, Phaser, Tremolo, Rotary,
-  Octaver, Harmonizer, Pitch Pedal and Envelope Filter.
+  Octaver, Harmonizer, Pitch Pedal and Envelope Filter. This fork adds a thirteenth,
+  **EQ**.
 - [PR #409](https://github.com/tone-3000/tone3000-plugin/pull/409) — host installed
   plug-ins in slots in the desktop standalone (VST3 and LV2 on Windows; VST3, LV2 and
   Audio Unit v2 on macOS; VST3, LV2 and optional LADSPA on Linux).
@@ -21,8 +22,9 @@ It starts from upstream `39e0060` and combines two upstream contributions by
 3. Drag the block before or after an amp. The block's existing six-band **EQ**, In, Mix
    and Out controls work around either kind of effect.
 
-There is no separate built-in EQ block. Use the per-block six-band EQ on any block, or
-host an EQ VST3/LV2/Audio Unit effect through **Plug-ins**. Built-in effects work offline.
+**Effects → EQ** adds the built-in three-band EQ block: Low, Mid and High gains, with
+mid frequency and Q plus low and high cuts under **Advanced**. Every block also keeps
+the six-band **EQ** button in its header for finer shaping. Built-in effects work offline.
 Hosted plug-ins must be installed locally; a preset that names a missing or unapproved
 plug-in keeps the slot offline and passes audio through until you reconnect it.
 
@@ -40,6 +42,6 @@ cmake -B build -S . -DBUILD_AAX=OFF -DBUILD_LV2=OFF -DBUILD_CLAP=OFF -DT3K_BUILD
 cmake --build build --config Release --target DspTests UiTestbed TONE3000_Standalone TONE3000_VST3 --parallel
 ```
 
-At the merge commit this produced the Standalone app and VST3 bundle, with all 475
-DspTests passed (60 suites) and all 323 native UI self-test groups passing (3,390
-assertions, 0 failures) on Windows x64 Release.
+On Windows x64 Release this produces the Standalone app and VST3 bundle. With the EQ
+effect included, all 476 DspTests pass (60 suites) and all 324 native UI self-test
+groups pass (3,453 assertions, 0 failures).

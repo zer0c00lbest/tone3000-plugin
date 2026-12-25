@@ -26,6 +26,12 @@ flowchart LR
 
 **In** drives the effect. **Mix** blends its return with the dry input. **Out** changes the combined level. Use the existing six-band **EQ** before or after processing. Watch the output meter, especially with resonant filters, multiple voices or strong feedback. Reducing **Out** on one block changes how hard it drives the next one.
 
+## EQ
+
+**EQ** is a quick tone-shaping block. **Low** is a shelf at 120 Hz, **Mid** is a sweepable bell at 800 Hz, and **High** is a shelf at 5 kHz. Each gain covers ±15 dB. The block starts flat, so turn a gain up or down to hear it.
+
+Open **Advanced** to change the **Mid freq** (200 Hz–4 kHz) and **Mid Q** (0.3–4), or engage the **Low cut** and **High cut** filters. At 20 Hz and 20 kHz the cuts are off. The block's own **EQ** button still opens the separate six-band parametric EQ for finer work.
+
 ## Time
 
 | Effect | Start here | Advanced |

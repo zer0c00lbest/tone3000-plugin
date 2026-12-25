@@ -54,6 +54,8 @@ const char* effectPath(ChainEffect effect) {
       return "M5 21L47 4L50 11L8 28Z M4 35H52V29H16 M21 29L27 20L34 29 M9 3V13 M4 8L9 13L14 8";
     case ChainEffect::envelope:
       return "M3 35L15 4C18 23 25 24 35 24H43L53 35 M16 35H39";
+    case ChainEffect::equalizer:
+      return "M3 8H53 M3 20H53 M3 32H53 M14 4V12 M37 16V24 M25 28V36";
     case ChainEffect::none: break;
   }
   return nullptr;

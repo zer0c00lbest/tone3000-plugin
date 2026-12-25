@@ -381,6 +381,8 @@ TEST(TimeEffectsProcessorTest, DualMonoKeepsEachPlayersEffectsIndependent) {
       }
       if (kind == ChainEffect::whammy)
         EXPECT_TRUE(proc.setBlockParam(id, "fxPedal", 1));
+      if (kind == ChainEffect::equalizer)
+        EXPECT_TRUE(proc.setBlockParam(id, "fxEqLow", 8));
       for (const auto& control : effectControls(kind))
         if (control.member == &EffectParams::fxStereo)
           EXPECT_TRUE(proc.setBlockParam(id, control.key, 90));

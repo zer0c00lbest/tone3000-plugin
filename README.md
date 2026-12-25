@@ -201,8 +201,10 @@ Enable **Show Effects** in **Plugin Settings → Display**. Open an empty
 after the amp to hear how the repeats change. Open the block to adjust
 the main controls. **Advanced** reveals finer settings for that effect.
 
-The [12 built-in effects](plugin/docs/chain-effects.md) cover time,
-modulation, pitch and envelope tracking. All work offline. Hiding the
+The [13 built-in effects](plugin/docs/chain-effects.md) cover EQ, time,
+modulation, pitch and envelope tracking. **EQ** is a quick three-band tone
+shaper with optional low and high cuts; every block also keeps its own
+six-band **EQ** button for finer shaping. All work offline. Hiding the
 menu keeps your existing blocks audible and editable.
 
 

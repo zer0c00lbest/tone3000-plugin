@@ -45,7 +45,7 @@ TEST(EffectLibraryTest, EveryMenuEntryHasAUniqueKeyAndBoundedControls) {
     EXPECT_GE(advanced, 1);
     EXPECT_LE(advanced, 6);
   }
-  EXPECT_EQ(ids.size(), 12u);
+  EXPECT_EQ(ids.size(), allEffects.size());
 }
 
 TEST(EffectLibraryTest, WholeLibrarySurvivesAProjectRoundTripAndPlaysAtTheConfiguredRate) {

@@ -7,7 +7,7 @@
 // Keys are part of the preset format. Labels and menu order can change.
 enum class ChainEffect {
   none, delay, echo, reverb, chorus, flanger, phaser, tremolo, rotary,
-  octaver, harmonizer, whammy, envelope
+  octaver, harmonizer, whammy, envelope, equalizer
 };
 
 struct EffectParams {
@@ -25,6 +25,7 @@ struct EffectParams {
   float fxPedal = 0, fxFrom = 0, fxTo = 12, fxGlide = 25;
   float fxSensitivity = 12, fxCutoff = 300, fxResonance = 2;
   float fxAttack = 8, fxRelease = 180, fxRange = 3;
+  float fxEqLow = 0, fxEqMid = 0, fxEqHigh = 0, fxEqFreq = 800, fxEqQ = 1;
 };
 
 // The editor, state reader and writer all use these ranges. A step of zero
@@ -176,6 +177,21 @@ inline constexpr C envelope[]{
      "How quickly the envelope follows the attack."},
     {"fxRelease", "Release", "ms", &EffectParams::fxRelease, 10, 1200, 180, 0, true, true,
      "How quickly the filter returns to rest."}};
+inline constexpr C equalizer[]{
+    {"fxEqLow", "Low", "dB", &EffectParams::fxEqLow, -15, 15, 0, 0, false, false,
+     "Boost or cut the low shelf at 120 Hz."},
+    {"fxEqMid", "Mid", "dB", &EffectParams::fxEqMid, -15, 15, 0, 0, false, false,
+     "Boost or cut around the Mid frequency."},
+    {"fxEqHigh", "High", "dB", &EffectParams::fxEqHigh, -15, 15, 0, 0, false, false,
+     "Boost or cut the high shelf at 5 kHz."},
+    {"fxEqFreq", "Mid freq", "Hz", &EffectParams::fxEqFreq, 200, 4000, 800, 0, true, true,
+     "Centre frequency of the mid band."},
+    {"fxEqQ", "Mid Q", "", &EffectParams::fxEqQ, 0.3f, 4, 1, 0, true, true,
+     "Width of the mid band. Lower values cover more of the spectrum."},
+    {"fxLowCut", "Low cut", "Hz", &EffectParams::fxLowCut, 20, 1000, 20, 0, true, true,
+     "Remove lows below this frequency. At 20 Hz the cut is off."},
+    {"fxHighCut", "High cut", "Hz", &EffectParams::fxHighCut, 2000, 20000, 20000, 0, true, true,
+     "Remove highs above this frequency. At 20 kHz the cut is off."}};
 
 struct Entry {
   ChainEffect kind;
@@ -199,7 +215,8 @@ inline constexpr Entry entries[]{
     {ChainEffect::octaver, "octaver", "Octaver", "Pitch & Tracking", "Add a voice an octave below or above.", 0.5f, octaver},
     {ChainEffect::harmonizer, "harmonizer", "Harmonizer", "Pitch & Tracking", "Mix two fixed intervals with the original.", 0.4f, harmonizer},
     {ChainEffect::whammy, "whammy", "Pitch Pedal", "Pitch & Tracking", "Bend between two intervals with an expression pedal.", 1, whammy},
-    {ChainEffect::envelope, "envelope", "Envelope Filter", "Pitch & Tracking", "Play harder to move the filter.", 1, envelope}};
+    {ChainEffect::envelope, "envelope", "Envelope Filter", "Pitch & Tracking", "Play harder to move the filter.", 1, envelope},
+    {ChainEffect::equalizer, "eq", "EQ", "EQ", "Shape lows, mids and highs before or after the amp.", 1, equalizer}};
 
 inline constexpr Entry empty{ChainEffect::none, "", "", "", "", 1, {}};
 
