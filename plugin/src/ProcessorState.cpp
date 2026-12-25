@@ -209,7 +209,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
     blockState.setProperty("toneJson", block.toneJson, nullptr);
     blockState.setProperty("activeModelId", block.activeModelId, nullptr);
   }
-  if (block.type != ChainBlockType::INSERT)
+  if (block.type == ChainBlockType::EQUALIZER)
     blockState.appendChild(block.eq.toValueTree(), nullptr);
 
   return blockState;
@@ -261,11 +261,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
   }
 
   if (block.type != ChainBlockType::INSERT) {
-    // A missing Eq child restores as flat. The restored bands are then
-    // designed for the live chain rate: this is the creation funnel for
+    // The six-band EQ belongs to the EQ effect block only. Its bands are
+    // designed for the live chain rate here, the creation funnel for
     // duplicated, pasted and undo/preset-restored blocks, none of which
-    // prepareChain has seen.
-    block.eq.restoreFromValueTree(blockState.getChildWithName("Eq"));
+    // prepareChain has seen. Other block types ignore any old Eq child.
+    if (block.type == ChainBlockType::EQUALIZER)
+      block.eq.restoreFromValueTree(blockState.getChildWithName("Eq"));
     prepareBlockForChainRate(block);
   }
 }

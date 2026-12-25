@@ -1402,7 +1402,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         row.inputGain = block->inputGainNormalized;
         row.outputGain = block->outputGainNormalized;
         row.mix = block->mixNormalized;
-        row.eq = block->eq.toVar();
+        if (block->type == ChainBlockType::EQUALIZER)
+          row.eq = block->eq.toVar();
         out.push_back(std::move(row));
       }
     };
@@ -1497,7 +1498,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
       params->setProperty("inputGain", row.inputGain);
       params->setProperty("outputGain", row.outputGain);
       params->setProperty("mix", row.mix);
-      params->setProperty("eq", row.eq);
+      if (!row.eq.isVoid())
+        params->setProperty("eq", row.eq);
       for (const auto& c : effectControls(row.effect))
         params->setProperty(c.key, row.effectParams.*c.member);
       item->setProperty("params", juce::var(params.get()));
@@ -2024,13 +2026,13 @@ bool TONE3000Processor::toggleBlockPower(int position, bool rightLane) {
 }
 
 // ####################
-// PER-BLOCK EQ
+// EQ EFFECT BLOCK
 // ####################
 bool TONE3000Processor::setBlockEqBand(const std::string& blockId, int bandIndex,
                                        const juce::var& bandVar) {
   juce::ScopedLock lock(chainMutex);
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type == ChainBlockType::INSERT)
+  if (block == nullptr || block->type != ChainBlockType::EQUALIZER)
     return false;
   if (!bandVar.isObject() || bandIndex < 0 || bandIndex >= BlockEq::kNumBands)
     return false;
@@ -2049,7 +2051,7 @@ bool TONE3000Processor::setBlockEqBand(const std::string& blockId, int bandIndex
 bool TONE3000Processor::setBlockEqEnabled(const std::string& blockId, bool enabled) {
   juce::ScopedLock lock(chainMutex);
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type == ChainBlockType::INSERT)
+  if (block == nullptr || block->type != ChainBlockType::EQUALIZER)
     return false;
   if (block->eq.isEnabled() == enabled)
     return true;
@@ -2063,7 +2065,7 @@ bool TONE3000Processor::setBlockEqEnabled(const std::string& blockId, bool enabl
 bool TONE3000Processor::setBlockEqPre(const std::string& blockId, bool pre) {
   juce::ScopedLock lock(chainMutex);
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type == ChainBlockType::INSERT)
+  if (block == nullptr || block->type != ChainBlockType::EQUALIZER)
     return false;
   if (block->eq.isPre() == pre)
     return true;
@@ -2077,7 +2079,7 @@ bool TONE3000Processor::setBlockEqPre(const std::string& blockId, bool pre) {
 bool TONE3000Processor::resetBlockEq(const std::string& blockId) {
   juce::ScopedLock lock(chainMutex);
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type == ChainBlockType::INSERT)
+  if (block == nullptr || block->type != ChainBlockType::EQUALIZER)
     return false;
 
   pushChainHistory();
@@ -2089,7 +2091,7 @@ bool TONE3000Processor::resetBlockEq(const std::string& blockId) {
 bool TONE3000Processor::setBlockSpectrumEnabled(const std::string& blockId, bool enabled) {
   juce::ScopedLock lock(chainMutex);
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type == ChainBlockType::INSERT)
+  if (block == nullptr || block->type != ChainBlockType::EQUALIZER)
     return false;
 
   block->spectrum.setEnabled(enabled);
@@ -2101,7 +2103,7 @@ juce::var TONE3000Processor::getBlockSpectrum(const std::string& blockId) {
   // so the chain lock is only held for the block lookup + analysis.
   juce::ScopedLock lock(chainMutex);
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type == ChainBlockType::INSERT)
+  if (block == nullptr || block->type != ChainBlockType::EQUALIZER)
     return {};
 
   return block->spectrum.getSpectrum();

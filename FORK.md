@@ -19,12 +19,12 @@ It starts from upstream `39e0060` and combines two upstream contributions by
    **Show Plug-ins** for installed third-party effects.
 2. Click an empty **+** in the chain. In **Select tone**, choose **Effects** (built-ins)
    or **Plug-ins** (installed plug-ins).
-3. Drag the block before or after an amp. The block's existing six-band **EQ**, In, Mix
-   and Out controls work around either kind of effect.
+3. Drag the block before or after an amp. In, Mix and Out are the block's level controls.
 
-**Effects → EQ** adds the built-in three-band EQ block: Low, Mid and High gains, with
-mid frequency and Q plus low and high cuts under **Advanced**. Every block also keeps
-the six-band **EQ** button in its header for finer shaping. Built-in effects work offline.
+**Effects → EQ** adds the six-band graphic EQ block, with **Sliders** and **Curve**
+views, per-band frequency/gain/Q and a bypass power button. This is
+now the only place the six-band EQ lives: NAM, IR and other block types no longer have
+per-block EQ controls and their audio is no longer EQ-shaped. Built-in effects work offline.
 Hosted plug-ins must be installed locally; a preset that names a missing or unapproved
 plug-in keeps the slot offline and passes audio through until you reconnect it.
 

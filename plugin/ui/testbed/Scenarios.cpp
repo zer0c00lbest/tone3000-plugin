@@ -181,12 +181,10 @@ const std::map<juce::String, Drive>& drives() {
        }},
       {"main-detail-eq-sliders",
        [](PluginRoot& root, MockBackend&) {
-         clickByHelp(root, "EQ:");
          wait(300);
        }},
       {"main-detail-eq-curve",
        [](PluginRoot& root, MockBackend&) {
-         clickByHelp(root, "EQ:");
          wait(200);
          clickByHelp(root, "Curve:");
          wait(400);

@@ -23,6 +23,12 @@ TEST(EffectLibraryTest, EveryMenuEntryHasAUniqueKeyAndBoundedControls) {
     std::set<std::string> keys;
     auto values = defaultEffectParams(kind);
     int basic = 0, advanced = 0;
+    if (kind == ChainEffect::equalizer) {
+      // Its six-band editor lives in BlockEq/BlockEqView, separately from
+      // the shared knob catalog. The catalog entry is only the menu row.
+      EXPECT_TRUE(effectControls(kind).empty());
+      continue;
+    }
     for (const auto& c : effectControls(kind)) {
       SCOPED_TRACE(c.key);
       EXPECT_TRUE(keys.insert(c.key).second);

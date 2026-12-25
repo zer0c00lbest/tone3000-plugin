@@ -1381,10 +1381,10 @@ bool TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         }
       }
 
-      // EQ in the PRE position: between the block's input gain and its model,
-      // shaping what drives the amp/IR. Skipped entirely when flat/bypassed
-      // (or in the default post position; see the POST stage below).
-      if (block->eq.isPre() && block->eq.isActive()) {
+      // The six-band EQ lives only on the dedicated EQ effect block. Its PRE
+      // position runs before the block's wet path; other block types never
+      // touch BlockEq.
+      if (block->type == ChainBlockType::EQUALIZER && block->eq.isPre() && block->eq.isActive()) {
         block->eq.process(buffer);
         // Re-measure so the input meter still reads what the model receives.
         blockInputPeak = bufferPeak(buffer, numChannels, numSamples);
@@ -1614,11 +1614,10 @@ bool TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       }
     }
 
-    // EQ in the POST position (default): shapes the wet signal after the
-    // model, before the dry/wet mix, so the dry share of Mix passes
-    // untouched. Skipped entirely when flat/bypassed (the PRE position ran
-    // before the model).
-    if (!block->eq.isPre() && block->eq.isActive()) {
+    // EQ in the POST position (default): shapes the wet signal before the
+    // dry/wet mix, so the dry share of Mix passes untouched. Only the EQ
+    // effect block runs BlockEq; all other block types leave the EQ out.
+    if (block->type == ChainBlockType::EQUALIZER && !block->eq.isPre() && block->eq.isActive()) {
       block->eq.process(buffer);
     }
 

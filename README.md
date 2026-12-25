@@ -23,7 +23,7 @@ install, load tones, and use it.
   pick **Load File / Load Folder**; no account needed. A `folder` or `cover`
   image (`.png`, `.jpg`) inside a folder becomes its tile artwork. Design
   notes in [`plugin/docs/local-models.md`](plugin/docs/local-models.md).
-- **Build a signal chain.** Multiple NAM and IR blocks, per-block EQ and
+- **Build a signal chain.** Multiple NAM and IR blocks, an EQ effect block and
   gain/mix, drag to reorder, dual chains in stereo mode with branching and
   merging, undo/redo, and presets. Presets are plain files named after the
   preset (Plugin Settings → Presets opens the folder), so they can be backed
@@ -202,10 +202,11 @@ after the amp to hear how the repeats change. Open the block to adjust
 the main controls. **Advanced** reveals finer settings for that effect.
 
 The [13 built-in effects](plugin/docs/chain-effects.md) cover EQ, time,
-modulation, pitch and envelope tracking. **EQ** is a quick three-band tone
-shaper with optional low and high cuts; every block also keeps its own
-six-band **EQ** button for finer shaping. All work offline. Hiding the
-menu keeps your existing blocks audible and editable.
+modulation, pitch and envelope tracking. **EQ** is the full six-band graphic
+equalizer block, with **Sliders** and **Curve** views and a bypass power button.
+It replaces the old per-block EQ controls: NAM, IR,
+other effect and plug-in blocks no longer carry a per-block EQ. All work
+offline. Hiding the menu keeps your existing blocks audible and editable.
 
 
 ### Use an installed effect in the desktop app
@@ -386,30 +387,21 @@ flowchart LR
   (pinned by `test/src/multicore_tests.cpp`). Design notes in
   [`plugin/docs/multicore.md`](plugin/docs/multicore.md).
 
-Inside every tone block:
+Inside a NAM or IR block:
 
 ```mermaid
 flowchart LR
     BIN([block in]) --> BIG["In Gain\n±24 dB"]
     BIN -. dry .-> MIX
-    BIG --> PEQ["6-band EQ *\n(PRE position)"]
-    PEQ --> MODEL["NAM model / IR\n(+ calibration or\nloudness normalize)"]
-    MODEL --> BEQ["6-band EQ *\n(POST position)"]
-    BEQ --> MIX["Dry/Wet Mix"]
+    BIG --> MODEL["NAM model / IR\n(+ calibration or\nloudness normalize)"]
+    MODEL --> MIX["Dry/Wet Mix"]
     MIX --> BOG["Out Gain\n±24 dB"]
     BOG --> BOUT([block out])
 ```
 
-Each block's 6-band EQ runs in exactly one position: right after the model,
-before the dry/wet mix (POST, the default), or between In Gain and the model
-(PRE), never both. Either way the EQ only ever shapes the wet signal, never
-the mixed dry+wet output. Out Gain sits after the mix: it is the block's
-output fader and moves the whole blend, dry share included, at any Mix
-setting. A flat or bypassed EQ costs nothing on the audio thread.
+Six-band EQ lives only in the dedicated **EQ** effect block from **Effects**. It runs on that block’s wet signal before its dry/wet mix (the EQ block opens directly in its Sliders or Curve editor). NAM, IR, other effect and hosted plug-in blocks have no per-block EQ. Out Gain sits after the mix: it is the block’s output fader and moves the whole blend, dry share included, at any Mix setting. A flat or bypassed EQ block costs nothing on the audio thread.
 
-Meters tap the signal after input gain (input meters, pre-gate), after each
-block's In Gain plus its PRE-position EQ and after its final stage (block
-LEDs), and after output gain (output meters).
+Meters tap the signal after input gain (input meters, pre-gate), after each block’s final stage (block LEDs), and after output gain (output meters).
 
 ### Settings and where they live
 
@@ -423,7 +415,7 @@ app-data root: `~/Library/Application Support/TONE3000` on macOS,
   Per instance: the DAW saves it in the project and hands it back only to
   that instance; a freshly inserted plugin never sees it. Holds every host
   parameter (faceplate knobs and power switches, calibration, oversampling),
-  the chain (blocks, per-block EQ / gains / normalization / NAM size, with
+  the chain (blocks, EQ effect bands / gains / normalization / NAM size, with
   the model bytes embedded so the project reopens offline), the active
   preset, the MIDI map, input mode and the window size. The standalone app
   saves this same blob on quit and restores it on launch, which is why it

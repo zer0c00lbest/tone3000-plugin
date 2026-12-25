@@ -1,12 +1,11 @@
-// Pins that a block's EQ and spectrum analyzer are designed for the *chain*
-// rate (48 kHz × oversampling factor) no matter how the block entered the
-// chain (issue #212). A block added mid-session (loadTone, i.e. every browser
-// add and local file load) that kept BlockEq's default 48 kHz would land
-// every band at freq × factor inside an oversampled chain: a bell dialed in
-// at 250 Hz would boost 1 kHz at ×4, 500 Hz at ×2, and snap back to 250 Hz
-// on the next prepareToPlay. Blocks also arrive through state restore
-// (presets, undo, DAW state), the origin every other chain test seeds
-// through; both origins are exercised here.
+// Pins that the six-band EQ effect block and its spectrum analyzer are
+// designed for the *chain* rate (48 kHz × oversampling factor) no matter how
+// the block entered the chain (issue #212). A block added mid-session that
+// kept BlockEq's default 48 kHz would land every band at freq × factor inside
+// an oversampled chain: a bell dialed in at 250 Hz would boost 1 kHz at ×4,
+// 500 Hz at ×2, and snap back to 250 Hz on the next prepareToPlay. EQ blocks
+// also arrive through state restore (presets, undo, DAW state); both origins
+// are exercised here.
 #include "chain_test_helpers.h"
 
 #include <cmath>
@@ -25,10 +24,10 @@ constexpr double kFarHz = 1000.0;
 // Integer cycles of both probe tones at kFs, so Goertzel reads them cleanly.
 constexpr int kProbeBlocks = 48;
 
-enum class BlockOrigin { Restore, LoadTone };
+enum class BlockOrigin { Restore, AddEffect };
 
 const char* name(BlockOrigin origin) {
-  return origin == BlockOrigin::Restore ? "restore" : "loadTone";
+  return origin == BlockOrigin::Restore ? "restore" : "addEffect";
 }
 
 // Oversampling as a host sets it: factor 1 = off; 2/4/8 = osFactor choice
@@ -42,26 +41,30 @@ void setOversampling(TONE3000Processor& proc, int factor) {
   }
 }
 
-// A prepared processor with one fully-wet cab IR block. The oversampling
-// factor is in force *before* the block arrives, so the block has to meet
-// the chain rate on its own. Returns the block's id.
+// A prepared processor with one fully-wet EQ effect block. The oversampling
+// factor is in force before the block arrives, so the EQ has to meet the
+// chain rate whether it was added directly or restored from state.
 std::string rigWithOneBlock(ChainTestProcessor& proc, BlockOrigin origin, int osFactor) {
   proc.setPlayConfigDetails(2, 2, kFs, kBlock);
-  setOversampling(proc, osFactor);
-  proc.prepareToPlay(kFs, kBlock);
-
   std::string blockId;
   if (origin == BlockOrigin::Restore) {
-    seedStereoChains(proc, {"blk-a"}, {});
-    blockId = "blk-a";
+    ChainTestProcessor source;
+    source.setPlayConfigDetails(2, 2, kFs, kBlock);
+    source.prepareToPlay(kFs, kBlock);
+    blockId = source.addEffect(ChainEffect::equalizer);
+    EXPECT_FALSE(blockId.empty());
+    juce::MemoryBlock state;
+    source.getStateInformation(state);
+    proc.prepareToPlay(kFs, kBlock);
+    proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    setOversampling(proc, osFactor);
+    proc.prepareToPlay(kFs, kBlock);
   } else {
-    const juce::var res =
-        proc.loadLocalTone("cab-ir-test", filesOf({testFileEntry("cab-ir-test.wav")}));
-    EXPECT_TRUE(res["error"].isVoid()) << res["error"].toString().toStdString();
-    blockId = res["blockId"].toString().toStdString();
+    setOversampling(proc, osFactor);
+    proc.prepareToPlay(kFs, kBlock);
+    blockId = proc.addEffect(ChainEffect::equalizer);
+    EXPECT_FALSE(blockId.empty());
   }
-  EXPECT_FALSE(blockId.empty());
-  EXPECT_TRUE(waitForChainLoaded(proc)) << "block never finished loading from cache";
   EXPECT_TRUE(proc.setBlockParam(blockId, "mix", 1.0));  // the EQ shapes everything we hear
   return blockId;
 }
@@ -79,8 +82,8 @@ struct ProbeLevels {
   double atBellHzDb, atFarHzDb;
 };
 
-// Output level at both probe frequencies, through a block whose band 2 is
-// either flat (default) or the bell under test.
+// Output level at both probe frequencies, through an EQ effect block whose
+// band 2 is either flat (default) or the bell under test.
 ProbeLevels measure(BlockOrigin origin, int osFactor, bool withBell) {
   ChainTestProcessor proc;
   const std::string blockId = rigWithOneBlock(proc, origin, osFactor);
@@ -101,7 +104,7 @@ ProbeLevels measure(BlockOrigin origin, int osFactor, bool withBell) {
 // nothing two octaves up. A stale 48 kHz design fails both at once (at ×4
 // the two readings swap; at ×2 both sit on the skirt of a 500 Hz bell).
 TEST(EqChainRateTest, BellLandsOnItsFrequencyHoweverTheBlockArrived) {
-  for (const BlockOrigin origin : {BlockOrigin::Restore, BlockOrigin::LoadTone}) {
+  for (const BlockOrigin origin : {BlockOrigin::Restore, BlockOrigin::AddEffect}) {
     for (const int osFactor : {1, 2, 4}) {
       SCOPED_TRACE(std::string(name(origin)) + " block, oversampling x" +
                    std::to_string(osFactor));
@@ -122,7 +125,7 @@ TEST(EqChainRateTest, BellLandsOnItsFrequencyHoweverTheBlockArrived) {
 // one that does not pass through prepareToPlay.
 TEST(EqChainRateTest, AnalyzerPeaksAtTheToneFrequencyForMidSessionBlock) {
   ChainTestProcessor proc;
-  const std::string blockId = rigWithOneBlock(proc, BlockOrigin::LoadTone, 4);
+  const std::string blockId = rigWithOneBlock(proc, BlockOrigin::AddEffect, 4);
   ASSERT_TRUE(proc.setBlockSpectrumEnabled(blockId, true));
   letAudioGoIdle();
   processStereo(proc, makeSine(kProbeBlocks * kBlock, kFarHz, 0.25f));

@@ -13,6 +13,17 @@ juce::var obj(std::initializer_list<std::pair<const char*, juce::var>> props) {
   return juce::var(o);
 }
 
+juce::var defaultEq() {
+  struct Band { const char* type; double freq; double q; };
+  static constexpr Band bands[] = {{"lowshelf", 100.0, 0.71}, {"bell", 250.0, 1.0},
+                                   {"bell", 650.0, 1.0}, {"bell", 1600.0, 1.0},
+                                   {"bell", 3500.0, 1.4}, {"highshelf", 8000.0, 0.71}};
+  juce::Array<juce::var> array;
+  for (const auto& band : bands)
+    array.add(obj({{"type", band.type}, {"freqHz", band.freq}, {"gainDb", 0.0}, {"q", band.q}}));
+  return obj({{"enabled", true}, {"pre", false}, {"bands", array}});
+}
+
 juce::var defaultChain() {
   return obj({{"revision", 1},
               {"canUndo", false},
@@ -377,6 +388,8 @@ std::string MockBackend::addEffect(ChainEffect effect, const std::string& target
   const auto params = obj({{"enabled", true}, {"normalize", false}, {"mix", defaultEffectMix(effect)}});
   for (const auto& control : effectControls(effect))
     params.getDynamicObject()->setProperty(control.key, fx.*control.member);
+  if (effect == ChainEffect::equalizer)
+    params.getDynamicObject()->setProperty("eq", defaultEq());
   return placeBlock(obj({{"kind", "effect"}, {"effect", effectToString(effect)}, {"params", params}}),
                     target.lane, target.index);
 }

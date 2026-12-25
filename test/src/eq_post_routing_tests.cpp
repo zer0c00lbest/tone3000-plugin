@@ -1,8 +1,8 @@
-// Pins that POST-position block EQ only touches the wet path: at mix = 0
-// (pure dry), engaging a strongly shaped POST band must have zero audible
-// effect, since the EQ runs on the wet buffer before the dry/wet blend
-// (see Processor.cpp's per-block loop). If POST EQ ran on the already-mixed
-// buffer, even a pure-dry block (mix = 0) would be colored by EQ;
+// Pins that POST-position EQ on the EQ effect block only touches its wet
+// path: at mix = 0 (pure dry), engaging a strongly shaped POST band must
+// have zero audible effect, since the EQ runs on the wet buffer before the
+// dry/wet blend (see Processor.cpp's block loop). If POST EQ ran on the
+// already-mixed buffer, even a pure-dry block (mix = 0) would be colored;
 // DoesNotAffectDryPath below catches that.
 #include "chain_test_helpers.h"
 
@@ -28,12 +28,11 @@ std::pair<std::vector<float>, std::vector<float>> runWithEq(double mix, bool sha
   proc.setPlayConfigDetails(2, 2, kFs, kBlock);
   proc.prepareToPlay(kFs, kBlock);
 
-  seedStereoChains(proc, {"blk-a"}, {});
-  EXPECT_TRUE(waitForChainLoaded(proc)) << "IR block never finished loading from cache";
-
-  EXPECT_TRUE(proc.setBlockParam("blk-a", "mix", mix));
+  const auto eqId = proc.addEffect(ChainEffect::equalizer);
+  EXPECT_FALSE(eqId.empty());
+  EXPECT_TRUE(proc.setBlockParam(eqId, "mix", mix));
   if (shapeEq)
-    EXPECT_TRUE(proc.setBlockEqBand("blk-a", 2, shapedBand()));
+    EXPECT_TRUE(proc.setBlockEqBand(eqId, 2, shapedBand()));
   letAudioGoIdle();
 
   // mixSmoother (50ms) and wetFadeGain (25ms) only advance while
@@ -81,4 +80,39 @@ TEST(EqPostRoutingTest, AffectsWetPath) {
   ASSERT_EQ(flatL.size(), shapedL.size());
   const float diff = std::max(maxAbsDiff(flatL, shapedL), maxAbsDiff(flatR, shapedR));
   EXPECT_GT(diff, 1e-3f) << "shaped POST band had no measurable effect on the fully-wet output";
+}
+
+
+TEST(EqEffectScopeTest, OnlyTheEqualizerEffectBlockOwnsAndPublishesEqState) {
+  ChainTestProcessor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  seedStereoChains(proc, {"blk-a"}, {});
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  EXPECT_FALSE(proc.setBlockEqBand("blk-a", 2, shapedBand()));
+  EXPECT_FALSE(proc.setBlockEqEnabled("blk-a", false));
+  EXPECT_FALSE(proc.setBlockEqPre("blk-a", true));
+  EXPECT_FALSE(proc.resetBlockEq("blk-a"));
+  EXPECT_FALSE(proc.setBlockSpectrumEnabled("blk-a", true));
+  const auto toneState = proc.getChainState(-1);
+  EXPECT_FALSE(toneState["chain"][0]["params"].hasProperty("eq"));
+
+  const auto delayId = proc.addEffect(ChainEffect::delay);
+  ASSERT_FALSE(delayId.empty());
+  EXPECT_FALSE(proc.setBlockEqBand(delayId, 2, shapedBand()));
+
+  const auto eqId = proc.addEffect(ChainEffect::equalizer);
+  ASSERT_FALSE(eqId.empty());
+  EXPECT_TRUE(proc.setBlockEqBand(eqId, 2, shapedBand()));
+  const auto state = proc.getChainState(-1);
+  bool found = false;
+  for (const auto& item : *state["chain"].getArray()) {
+    if (item["blockId"].toString().toStdString() != eqId) continue;
+    found = true;
+    EXPECT_TRUE(item["params"].hasProperty("eq"));
+    EXPECT_EQ(static_cast<int>(item["params"]["eq"]["bands"].size()), 6);
+    EXPECT_DOUBLE_EQ(static_cast<double>(item["params"]["eq"]["bands"][2]["gainDb"]), 12.0);
+  }
+  EXPECT_TRUE(found);
 }

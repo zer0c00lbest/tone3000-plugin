@@ -4,7 +4,7 @@
 // into a lane index with a fresh id. These pin the contracts:
 //
 //   - the clone carries every persisted setting (gains, mix, enabled,
-//     normalize, EQ) plus the tone/model identity, and loads cache-first
+//     normalize) plus the tone/model identity, and loads cache-first
 //     from the source's in-memory model bytes (the fake URLs would fail any
 //     network fetch, so a loaded clone proves no download happened),
 //   - a clone landing on an insert slot consumes it (paste); landing on a
@@ -52,9 +52,6 @@ TEST(ChainDuplicateTest, PasteFillsInsertSlotAndCarriesEverySetting) {
   proc.restoreFromTree(state);
   ASSERT_TRUE(waitForChainLoaded(proc)) << "source never finished loading from cache";
 
-  // A shaped EQ band on the source (through the real setter).
-  ASSERT_TRUE(proc.setBlockEqBand("blk-a", 2, eqBandVar("bell", 1500.0, 4.5, 1.2)));
-
   // Paste into the first insert slot (lane index 1): the slot is consumed;
   // the clone takes its place, the lane stays at its minimum layout.
   const std::string newId = proc.duplicateChainBlock("blk-a", "left", 1);
@@ -69,7 +66,7 @@ TEST(ChainDuplicateTest, PasteFillsInsertSlotAndCarriesEverySetting) {
   for (size_t i = 2; i < layout.size(); ++i)
     EXPECT_EQ(layout[i].first, "insert") << "unexpected tone at " << i;
 
-  // Every setting rides along: same tone/model, identical params + EQ.
+  // Every setting rides along: same tone/model and identical params.
   const juce::var src = after["chain"][0];
   const juce::var clone = after["chain"][1];
   EXPECT_EQ(static_cast<int>(clone["tone"]["id"]), static_cast<int>(src["tone"]["id"]));
@@ -78,11 +75,28 @@ TEST(ChainDuplicateTest, PasteFillsInsertSlotAndCarriesEverySetting) {
   EXPECT_FLOAT_EQ(static_cast<float>(clone["params"]["inputGain"]), 0.3f);
   EXPECT_FLOAT_EQ(static_cast<float>(clone["params"]["mix"]), 0.7f);
   EXPECT_FALSE(static_cast<bool>(clone["params"]["normalize"]));
-  EXPECT_DOUBLE_EQ(static_cast<double>(clone["params"]["eq"]["bands"][2]["gainDb"]), 4.5);
 
   // Cache-first load: the tone's URL is fake, so a loaded clone proves the
   // model bytes were copied rather than re-downloaded.
   EXPECT_TRUE(waitForChainLoaded(proc)) << "clone should load from the copied model cache";
+}
+
+TEST(ChainDuplicateTest, EqualizerEffectDuplicateCarriesItsSixBands) {
+  ChainTestProcessor proc;
+  const auto eqId = proc.addEffect(ChainEffect::equalizer);
+  ASSERT_FALSE(eqId.empty());
+  ASSERT_TRUE(proc.setBlockEqBand(eqId, 2, eqBandVar("bell", 1500.0, 4.5, 1.2)));
+
+  const auto copyId = proc.duplicateChainBlock(eqId, "left", 1);
+  ASSERT_FALSE(copyId.empty());
+  const juce::var after = proc.getChainState(-1);
+  juce::var copy;
+  for (const auto& item : *after["chain"].getArray())
+    if (item["blockId"].toString().toStdString() == copyId)
+      copy = item;
+  ASSERT_TRUE(copy.isObject());
+  EXPECT_EQ(copy["effect"].toString(), "eq");
+  EXPECT_DOUBLE_EQ(static_cast<double>(copy["params"]["eq"]["bands"][2]["gainDb"]), 4.5);
 }
 
 TEST(ChainDuplicateTest, SplicesBeforeToneBlockAndUndoesAsOneStep) {

@@ -3745,7 +3745,7 @@
    "id": "main-detail-eq-sliders",
    "section": "main",
    "title": "Block EQ - slider view",
-   "description": "The per-block 6-band EQ opened from the detail card, in the gain-only fader view. The EQ pill in the header shows an outline when the EQ is actively shaping the sound.",
+   "description": "The 6-band EQ effect block added from the Effects menu, in the gain-only fader view. The EQ pill in the header shows an outline when the EQ is actively shaping the sound.",
    "chain": {
     "revision": 1,
     "canUndo": true,
@@ -3842,40 +3842,10 @@
      },
      {
       "blockId": "blk-2",
-      "kind": "tone",
-      "tone": {
-       "id": 101,
-       "title": "'02 Vox AC30/6 Top Boost",
-       "format": "nam",
-       "gear": "amp",
-       "images": [
-        "https://t3k-fixtures.local/img/amp-vox"
-       ],
-       "user": {
-        "username": "signaltheoryaudio",
-        "display_name": "Signal Theory Audio",
-        "is_verified": true,
-        "avatar_url": "https://t3k-fixtures.local/img/avatar-signaltheory"
-       },
-       "models": [
-        {
-         "id": 1101,
-         "name": "AC30-6 TB Brl 3"
-        }
-       ],
-       "models_count": 6,
-       "a2_models_count": 6,
-       "downloads_count": 5246,
-       "url": "https://www.tone3000.com/tones/02-vox-ac306-top-boost-70408"
-      },
-      "activeModelId": 1101,
-      "loaded": true,
-      "loadFailed": false,
-      "modelLoading": false,
-      "irLong": false,
+      "kind": "effect",
       "params": {
        "enabled": true,
-       "normalize": true,
+       "normalize": false,
        "inputGain": 0.5,
        "outputGain": 0.5,
        "mix": 1,
@@ -3921,7 +3891,8 @@
          }
         ]
        }
-      }
+      },
+      "effect": "eq"
      },
      {
       "blockId": "blk-3",
@@ -4026,7 +3997,7 @@
    "id": "main-detail-eq-curve",
    "section": "main",
    "title": "Block EQ - curve view",
-   "description": "The same EQ in the parametric curve view: draggable band dots over the live output spectrum, with freq/gain/Q chips per band.",
+   "description": "The 6-band EQ effect block in the parametric curve view: draggable band dots over the live output spectrum, with freq/gain/Q chips per band.",
    "chain": {
     "revision": 1,
     "canUndo": true,
@@ -4123,40 +4094,10 @@
      },
      {
       "blockId": "blk-2",
-      "kind": "tone",
-      "tone": {
-       "id": 101,
-       "title": "'02 Vox AC30/6 Top Boost",
-       "format": "nam",
-       "gear": "amp",
-       "images": [
-        "https://t3k-fixtures.local/img/amp-vox"
-       ],
-       "user": {
-        "username": "signaltheoryaudio",
-        "display_name": "Signal Theory Audio",
-        "is_verified": true,
-        "avatar_url": "https://t3k-fixtures.local/img/avatar-signaltheory"
-       },
-       "models": [
-        {
-         "id": 1101,
-         "name": "AC30-6 TB Brl 3"
-        }
-       ],
-       "models_count": 6,
-       "a2_models_count": 6,
-       "downloads_count": 5246,
-       "url": "https://www.tone3000.com/tones/02-vox-ac306-top-boost-70408"
-      },
-      "activeModelId": 1101,
-      "loaded": true,
-      "loadFailed": false,
-      "modelLoading": false,
-      "irLong": false,
+      "kind": "effect",
       "params": {
        "enabled": true,
-       "normalize": true,
+       "normalize": false,
        "inputGain": 0.5,
        "outputGain": 0.5,
        "mix": 1,
@@ -4202,7 +4143,8 @@
          }
         ]
        }
-      }
+      },
+      "effect": "eq"
      },
      {
       "blockId": "blk-3",

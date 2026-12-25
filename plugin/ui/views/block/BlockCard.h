@@ -116,6 +116,7 @@ private:
   void setShowInfo(bool show);
 
   bool isNam() const { return block_.tone.isNam(); }
+  bool isEqualizer() const { return block_.isEffect() && block_.effect == ChainEffect::equalizer; }
   // The models are the user's own files (the picker lists them, nothing
   // downloads); a local tone can still be a TONE3000 tone (inCatalog).
   bool isLocal() const { return block_.tone.local; }

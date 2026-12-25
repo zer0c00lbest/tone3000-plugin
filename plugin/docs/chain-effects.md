@@ -24,13 +24,15 @@ flowchart LR
   end
 ```
 
-**In** drives the effect. **Mix** blends its return with the dry input. **Out** changes the combined level. Use the existing six-band **EQ** before or after processing. Watch the output meter, especially with resonant filters, multiple voices or strong feedback. Reducing **Out** on one block changes how hard it drives the next one.
+**In** drives the effect. **Mix** blends its return with the dry input. **Out** changes the combined level. Add an **EQ** effect block before or after the processing if you need six-band tone shaping. Watch the output meter, especially with resonant filters, multiple voices or strong feedback. Reducing **Out** on one block changes how hard it drives the next one.
 
 ## EQ
 
-**EQ** is a quick tone-shaping block. **Low** is a shelf at 120 Hz, **Mid** is a sweepable bell at 800 Hz, and **High** is a shelf at 5 kHz. Each gain covers ±15 dB. The block starts flat, so turn a gain up or down to hear it.
+**EQ** is the six-band graphic equalizer as a loadable effect block. Choose it from **Effects** where you want it in the chain. NAM, IR, other effect and plug-in blocks no longer carry a per-block EQ.
 
-Open **Advanced** to change the **Mid freq** (200 Hz–4 kHz) and **Mid Q** (0.3–4), or engage the **Low cut** and **High cut** filters. At 20 Hz and 20 kHz the cuts are off. The block's own **EQ** button still opens the separate six-band parametric EQ for finer work.
+The EQ block opens directly in its editor. **Sliders** is a gain-only graphic view; **Curve** shows draggable band dots over the output spectrum, with **Frequency**, **Gain** and **Q** fields for the selected band. The outer bands are low and high shelves by default and can be switched to cuts; the four middle bands are bells. The header pill holds the EQ power button and the Sliders/Curve view switch.
+
+The header **EQ** toggle collapses the editor to the card overview, where **In**, **Out** and **Mix** level controls remain available. The EQ block has no separate **Advanced** page: every band control is in the Curve view.
 
 ## Time
 

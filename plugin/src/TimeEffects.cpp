@@ -1,5 +1,4 @@
 #include "TimeEffects.h"
-#include "EqEffect.h"
 #include "ModulationEffects.h"
 #include "PitchEffects.h"
 #include "ReverbEffect.h"
@@ -9,7 +8,7 @@
 
 struct TimeEffects::Engine {
   ChainEffect kind = ChainEffect::none;
-  std::variant<TapEffects, ReverbEffect, ModulationEffects, PitchEffects, EqEffect> dsp;
+  std::variant<TapEffects, ReverbEffect, ModulationEffects, PitchEffects> dsp;
 
   // Only coupled algorithms need a second instance. Prepare it here so
   // switching the input to Dual Mono never allocates in processBlock.
@@ -29,6 +28,10 @@ TimeEffects::~TimeEffects() = default;
 
 void TimeEffects::prepare(ChainEffect kind, double rate) {
   if (kind == ChainEffect::none || !(rate >= 10 && rate <= 768000)) {
+    engine.reset();
+    return;
+  }
+  if (kind == ChainEffect::equalizer) {
     engine.reset();
     return;
   }
@@ -64,9 +67,6 @@ void TimeEffects::prepare(ChainEffect kind, double rate) {
         engine->right = std::make_unique<Engine>();
       engine->use<ReverbEffect>().prepare(rate);
       engine->right->use<ReverbEffect>().prepare(rate);
-      break;
-    case ChainEffect::equalizer:
-      engine->use<EqEffect>().prepare(rate);
       break;
     case ChainEffect::none:
       break;

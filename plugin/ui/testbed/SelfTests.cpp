@@ -3228,38 +3228,43 @@ struct ToneInfoKeyboardTests : juce::UnitTest {
         }
       }
     }
-    beginTest("Enter opens EQ and focuses a fader that responds to arrows");
+    beginTest("the EQ effect opens its six-band editor on a fader that responds to arrows");
     {
-      LiveScenario live(*this, "main-detail");
+      LiveScenario live(*this, "main-detail-eq-sliders");
       if (live.ok) {
-        auto* eq = drive::find(live.root(), [](juce::Component& c) {
-          return dynamic_cast<juce::Button*>(&c) != nullptr && c.isShowing() && c.getHelpText().startsWith("EQ:");
+        live.drive();
+        auto& root = live.root();
+        auto* toggle = drive::find(root, [](juce::Component& c) {
+          return dynamic_cast<juce::Button*>(&c) != nullptr && c.isShowing() &&
+                 c.getHelpText().startsWith("EQ:");
         });
-        expect(eq != nullptr);
-        if (eq) {
-          LiveScenario::focus(*eq);
-          expect(live.key(juce::KeyPress::returnKey));
-          expect(LiveScenario::until([] {
-            auto* focused = LiveScenario::focused();
-            return focused && focused->getHelpText().startsWith("EQ Power:");
-          }), "Bypassed EQ focuses its power button");
-          live.key(juce::KeyPress::returnKey);
-          LiveScenario::pump(100);
-          LiveScenario::focus(*eq);
-          live.key(juce::KeyPress::returnKey); // close
-          LiveScenario::pump(50);
-          live.key(juce::KeyPress::returnKey); // reopen enabled EQ
+        expect(toggle != nullptr, "the EQ effect has its header controls");
+        auto* fader = dynamic_cast<juce::Slider*>(drive::find(root, [](juce::Component& c) {
+          return dynamic_cast<juce::Slider*>(&c) != nullptr && c.isShowing() && c.isEnabled() &&
+                 c.findParentComponentOfClass<BlockEqView>() != nullptr;
+        }));
+        expect(fader != nullptr, "the EQ block opens directly on its six-band faders");
+        if (fader != nullptr) {
+          LiveScenario::focus(*fader);
+          const double before = fader->getValue();
+          expect(live.key(juce::KeyPress::upKey));
+          expectWithinAbsoluteError(fader->getValue(), before + 0.5, 0.001);
+          auto* editor = fader->findParentComponentOfClass<BlockEqView>();
+          expect(editor != nullptr);
+          if (editor) expectWithinAbsoluteError(editor->bands()[1].gainDb, before + 0.5, 0.001);
+          expect(live.key(juce::KeyPress::downKey));
+          expectWithinAbsoluteError(fader->getValue(), before, 0.001);
+        }
+        if (toggle != nullptr) {
+          LiveScenario::focus(*toggle);
+          expect(live.key(juce::KeyPress::returnKey));  // collapse to the card overview
+          LiveScenario::pump(30);
+          expect(drive::find(root, [](juce::Component& c) {
+                   return c.isShowing() && dynamic_cast<BlockEqView*>(&c) != nullptr;
+                 }) == nullptr);
+          expect(live.key(juce::KeyPress::returnKey));  // reopen the EQ editor
+          LiveScenario::pump(30);
           expect(LiveScenario::until([] { return dynamic_cast<juce::Slider*>(LiveScenario::focused()) != nullptr; }));
-          if (auto* fader = dynamic_cast<juce::Slider*>(LiveScenario::focused())) {
-            const double before = fader->getValue();
-            expect(live.key(juce::KeyPress::upKey));
-            expectWithinAbsoluteError(fader->getValue(), before + 0.5, 0.001);
-            auto* editor = fader->findParentComponentOfClass<BlockEqView>();
-            expect(editor != nullptr);
-            if (editor) expectWithinAbsoluteError(editor->bands()[1].gainDb, before + 0.5, 0.001);
-            expect(live.key(juce::KeyPress::downKey));
-            expectWithinAbsoluteError(fader->getValue(), before, 0.001);
-          }
         }
       }
     }
@@ -4457,6 +4462,12 @@ struct ChainEffectTests : juce::UnitTest {
     }));
   }
 
+  static BlockEqView* eqEditor(PluginRoot& root) {
+    return dynamic_cast<BlockEqView*>(drive::find(root, [](juce::Component& c) {
+      return c.isShowing() && dynamic_cast<BlockEqView*>(&c) != nullptr;
+    }));
+  }
+
   static juce::Component* knob(PluginRoot& root, const juce::String& name) {
     return drive::find(root, [&](juce::Component& c) {
       return c.isShowing() && c.getTitle() == name && dynamic_cast<Knob*>(&c) != nullptr &&
@@ -4618,24 +4629,30 @@ struct ChainEffectTests : juce::UnitTest {
       if (kind == allEffects.front())
         expect(chain.state().chain.size() == 5 && chain.state().chain[1].blockId == id);
       drive::click(root, *block);
-      checkPage(root, kind, id, false);
-      if (!press(root, "fxAdvanced")) return;
-      checkPage(root, kind, id, true);
-      if (!press(root, "fxAdvanced")) return;
-      if (kind == ChainEffect::delay || kind == ChainEffect::echo) {
-        auto* time = choice(root, "fxTime");
-        expect(time && !time->isEnabled(), "sync disables manual time on return to the basic page");
-        auto* sync = dynamic_cast<SelectField*>(choice(root, "fxSync"));
-        expect(sync != nullptr);
-        if (sync) choose(root, *sync, 0);
-        chain.refresh();
-        const auto* free = chain.state().findBlock(id);
-        expect(time && time->isEnabled() && free &&
-               std::abs(free->params.effectParams.fxTime - EffectParams::kMaxTime) < 0.01f,
-               "turning sync off restores the manual time");
+      if (kind == ChainEffect::equalizer) {
+        expect(eqEditor(root) != nullptr, "EQ opens the six-band graphic EQ");
+        if (auto* editor = eqEditor(root)) expectEquals(static_cast<int>(editor->bands().size()), kEqNumBands);
+      } else {
+        checkPage(root, kind, id, false);
+        if (!press(root, "fxAdvanced")) return;
+        checkPage(root, kind, id, true);
+        if (!press(root, "fxAdvanced")) return;
+        if (kind == ChainEffect::delay || kind == ChainEffect::echo) {
+          auto* time = choice(root, "fxTime");
+          expect(time && !time->isEnabled(), "sync disables manual time on return to the basic page");
+          auto* sync = dynamic_cast<SelectField*>(choice(root, "fxSync"));
+          expect(sync != nullptr);
+          if (sync) choose(root, *sync, 0);
+          chain.refresh();
+          const auto* free = chain.state().findBlock(id);
+          expect(time && time->isEnabled() && free &&
+                 std::abs(free->params.effectParams.fxTime - EffectParams::kMaxTime) < 0.01f,
+                 "turning sync off restores the manual time");
+        }
       }
       chain.removeBlock(id);
-      expect(LiveScenario::until([&] { return !choice(root, "fxAdvanced"); }));
+      expect(LiveScenario::until([&] { return kind == ChainEffect::equalizer ? eqEditor(root) == nullptr :
+                                                                            !choice(root, "fxAdvanced"); }));
     }
   }
 
@@ -4998,21 +5015,11 @@ struct BlockNormalizeControlTests : juce::UnitTest {
       pump(30);
       expect(button(root) != nullptr);
 
-      beginTest("the EQ view hides it and the tone view brings it back");
-      auto* eq = named(root, "EQ");
-      expect(eq != nullptr);
-      if (eq == nullptr) return;
-      drive::click(root, *eq);
-      pump(30);
-      expect(button(root) == nullptr);
-      // A setting change must not show it over the EQ.
-      root.services().prefs.setBool(UiPrefs::kShowBlockNormalizeControl, false);
-      root.services().prefs.setBool(UiPrefs::kShowBlockNormalizeControl, true);
-      pump(30);
-      expect(button(root) == nullptr);
-      drive::click(root, *eq);
-      pump(30);
-      expect(button(root) != nullptr);
+      beginTest("a tone block has no per-block EQ control");
+      expect(drive::find(root, [](juce::Component& c) {
+               return c.isShowing() && c.getHelpText().startsWith("EQ:") &&
+                      c.findParentComponentOfClass<BlockCard>() != nullptr;
+             }) == nullptr);
       window.setVisible(false);
     }
 
@@ -5025,7 +5032,7 @@ struct BlockNormalizeControlTests : juce::UnitTest {
       window.setVisible(true);
       pump(400);
       auto& root = host.pluginRoot();
-      expect(named(root, "EQ") != nullptr);  // the card is up
+      expect(drive::find(root, [](juce::Component& c) { return dynamic_cast<BlockCard*>(&c) != nullptr; }) != nullptr);
       expect(button(root) == nullptr);
       window.setVisible(false);
     }
@@ -5305,18 +5312,6 @@ struct PluginCardTests : juce::UnitTest {
     expect(!view->isShowing());
     expect(editorButton(root) != nullptr);
     view->moveTo(PluginView::Place::inside);
-    pump(30);
-    expect(view->isShowing());
-
-    beginTest("the EQ view hides the editor and the tone view brings it back");
-    auto* eq = byHelp(root, help::Key::eqToggle);
-    expect(eq != nullptr);
-    if (eq == nullptr) return;
-    drive::click(root, *eq);
-    pump(30);
-    expect(!view->isShowing());
-    expectEquals(card->getHeight(), BlockCard::kHeight);
-    drive::click(root, *eq);
     pump(30);
     expect(view->isShowing());
 

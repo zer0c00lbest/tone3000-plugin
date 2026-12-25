@@ -243,6 +243,7 @@ BlockCard::BlockCard(Services& services, const ChainItem& block, bool namDownstr
   eqOn_ = block_.params.eq.enabled;
   eqPre_ = block_.params.eq.pre;
   syncFromBlock();
+  if (isEqualizer()) setShowEq(true);
 
   // Expand: orphan nothing yet, fetch the latest tone in the background
   // (metadata re-sync + info pre-warm).
@@ -342,7 +343,7 @@ void BlockCard::buildBody() {
   imageFrame_.addAndMakeVisible(image_);
   body_.addAndMakeVisible(imageFrame_);
   if (block_.isEffect()) {
-    buildEffectControls();
+    if (!isEqualizer()) buildEffectControls();
     return;
   } else if (block_.isPlugin()) {
     buildPluginControls();
@@ -642,15 +643,18 @@ void BlockCard::syncHeader() {
   calibration_->setVisible(showCalibration);
   calibration_->set(block_.inputLevelDbu.has_value());
 
-  // EQ is shaping this block's audio: powered and not flat. Optimistic power
-  // so the header glow reacts to the toggle immediately.
-  eq_.setArmed(eqOn_ && !block_.params.eq.isFlat());
-  eq_.setOpen(showEq_);
-  eqPower_.setOn(eqOn_);
-  preGroup_.setOff(!eqOn_);
-  pre_.setArmed(eqPre_);
-  eqView_->select(eqViewMode_ == BlockEqView::View::sliders ? 0 : 1);
-  for (auto* c : std::initializer_list<juce::Component*>{&eqPower_, &preGroup_, eqView_.get()}) c->setVisible(showEq_);
+  // The six-band EQ header controls exist only on the EQ effect block. Other
+  // blocks have no per-block EQ toggle at all.
+  const bool hasEq = isEqualizer();
+  eqPill_.setVisible(hasEq);
+  if (hasEq) {
+    eq_.setArmed(eqOn_ && !block_.params.eq.isFlat());
+    eq_.setOpen(showEq_);
+    eqPower_.setOn(eqOn_);
+    preGroup_.setVisible(false);  // PRE only made sense around a model; EQ is the whole block
+    eqView_->select(eqViewMode_ == BlockEqView::View::sliders ? 0 : 1);
+    for (auto* c : std::initializer_list<juce::Component*>{&eqPower_, eqView_.get()}) c->setVisible(showEq_);
+  }
 
   info_.setVisible(inCatalog());
   info_.setOpen(showInfo_);
@@ -763,6 +767,7 @@ juce::String BlockCard::tonePageUrl() const {
 
 // Views
 void BlockCard::setShowEq(bool show) {
+  if (!isEqualizer()) return;
   showEq_ = show;
   if (show) showInfo_ = false;
   if (show && !eqEditor_) {
@@ -800,9 +805,13 @@ void BlockCard::setBodyView() {
     c->setVisible(view == Body::tone);
   imageFrame_.setVisible(view != Body::eq);
   if (block_.isEffect()) {
-    advanced_->setVisible(view == Body::tone);
-    for (auto& slot : effectSlots_)
-      slot->setVisible(view == Body::tone && slot->advanced() == advanced_->isOpen());
+    if (advanced_) {
+      advanced_->setVisible(view == Body::tone);
+      for (auto& slot : effectSlots_)
+        slot->setVisible(view == Body::tone && slot->advanced() == advanced_->isOpen());
+    } else {
+      for (auto& slot : effectSlots_) slot->setVisible(false);
+    }
   } else if (block_.isPlugin()) {
     const bool missing = reconnect_ && block_.loadFailed;
     const bool inside = showsPluginView();
@@ -871,24 +880,27 @@ void BlockCard::layoutHeader(juce::Rectangle<int> header) {
     centreAt(*b, right - b->getWidth());
     right -= b->getWidth() + kHeaderGap;
   }
-  if (showEq_) {
-    // Pill: [power][PRE][view] EQ, padded 4/12, pulled back by its right
-    // pad so EQ doesn't shift relative to info.
-    const int contentW = eqPower_.getWidth() + kEqPillGap + preGroup_.getWidth() + kEqPillGap + eqView_->getWidth() +
-                         kEqPillGap + eq_.getWidth();
-    const int pillW = contentW + 2 * kEqPillPadX;
-    const int pillH = std::max({eqPower_.getHeight(), eqView_->getHeight(), eq_.getHeight()}) + 2 * kEqPillPadY;
-    eqPill_.setBounds(right + kEqPillPadX - pillW, cy - pillH / 2, pillW, pillH);
-    int px = kEqPillPadX;
-    const int pcy = pillH / 2;
-    for (auto* c : std::initializer_list<juce::Component*>{&eqPower_, &preGroup_, eqView_.get(), &eq_}) {
-      c->setTopLeftPosition(px, pcy - c->getHeight() / 2);
-      px += c->getWidth() + kEqPillGap;
+  if (isEqualizer()) {
+    if (showEq_) {
+      // Pill: [power][view] EQ, padded 4/12, pulled back by its right
+      // pad so EQ doesn't shift relative to info.
+      const int contentW = eqPower_.getWidth() + kEqPillGap + eqView_->getWidth() +
+                           kEqPillGap + eq_.getWidth();
+      const int pillW = contentW + 2 * kEqPillPadX;
+      const int pillH = std::max({eqPower_.getHeight(), eqView_->getHeight(), eq_.getHeight()}) + 2 * kEqPillPadY;
+      eqPill_.setBounds(right + kEqPillPadX - pillW, cy - pillH / 2, pillW, pillH);
+      int px = kEqPillPadX;
+      const int pcy = pillH / 2;
+      for (auto* c : std::initializer_list<juce::Component*>{&eqPower_, eqView_.get(), &eq_}) {
+        c->setTopLeftPosition(px, pcy - c->getHeight() / 2);
+        px += c->getWidth() + kEqPillGap;
+      }
+    } else {
+      eqPill_.setBounds(right - eq_.getWidth(), cy - eq_.getHeight() / 2, eq_.getWidth(), eq_.getHeight());
+      eq_.setTopLeftPosition(0, 0);
     }
-  } else {
-    eqPill_.setBounds(right - eq_.getWidth(), cy - eq_.getHeight() / 2, eq_.getWidth(), eq_.getHeight());
-    eq_.setTopLeftPosition(0, 0);
-    if (advanced_) centreAt(*advanced_, eqPill_.getX() - kHeaderGap - advanced_->getWidth());
+  } else if (advanced_) {
+    centreAt(*advanced_, right - advanced_->getWidth());
   }
   eqPill_.repaint();
 }
