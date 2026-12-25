@@ -25,6 +25,8 @@ flowchart LR
 ```
 
 **In** drives the effect. **Mix** blends its return with the dry input. **Out** changes the combined level. Add an **EQ** effect block before or after the processing if you need six-band tone shaping. Watch the output meter, especially with resonant filters, multiple voices or strong feedback. Reducing **Out** on one block changes how hard it drives the next one.
+In the default wide **Mono** mode, built-in stereo effects keep their two-channel image through NAM amps (ping-pong Delay, stereo Reverb, modulation phase and more), while the automatic Spread doubles the mid without flattening that side. **Plugin Settings → Audio processing → Real Mono** turns the image off for true mono.
+
 
 ## EQ
 

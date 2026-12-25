@@ -817,6 +817,20 @@ void TONE3000Processor::setSpreadPre(bool pre) {
   DBG("Spread placement: " << (pre ? "pre" : "post"));
 }
 
+void TONE3000Processor::setMonoAutoStereo(bool enabled) {
+  if (isMonoAutoStereo() == enabled && monoRealMono.load() == !enabled)
+    return;
+  // The mode moves the NAM voice requirement (one voice in real mono, two
+  // for the stereo image). Rebuild under the same chain-edit fade as
+  // Spread Pre and Dual Mono, so the switch never clicks.
+  changeVoiceRequirement([&] {
+    monoAutoStereo.store(enabled, std::memory_order_relaxed);
+    monoRealMono.store(!enabled, std::memory_order_relaxed);
+    return true;
+  });
+  DBG("Mono auto stereo: " << (enabled ? "on" : "off"));
+}
+
 int TONE3000Processor::preVoiceWarmupSamples() const {
   int chainFrames = 0;
   for (const auto& l : lanes)
@@ -833,7 +847,9 @@ int TONE3000Processor::preVoiceWarmupSamples() const {
 // Once per callback, before the chain stage: where Spread Pre's second
 // voice stands, and from it how the engines run and what the bus carries.
 void TONE3000Processor::resolvePreVoices() {
-  const bool want = rtSpreadPre && cacheSpreadEnabled;
+  // Wide mono keeps the Spread power effectively on; a placement of Pre
+  // uses the same voice-warming path as a powered Spread.
+  const bool want = rtSpreadPre && !monoRealMono.load() && (cacheSpreadEnabled || rtMonoWide);
   if (!rtSpreadPre) {
     // Placement, chain mode and rig changes all land on a muted or freshly
     // prepared chain, so the voice can simply be dropped.
@@ -855,10 +871,16 @@ void TONE3000Processor::resolvePreVoices() {
   if (preVoices == PreVoices::Warming && preVoiceCountdown <= 0)
     preVoices = PreVoices::Awake;
 
-  rtNamVoices = rtDualMono || preVoices == PreVoices::Awake ? NamEngine::Voices::Two
-                : preVoices == PreVoices::Warming           ? NamEngine::Voices::Warming
-                                                            : NamEngine::Voices::One;
-  rtTwoVoices = rtDualMono || (want && preVoices == PreVoices::Awake);
+  // Wide mono (Post placement) runs both NAM voices from the first sample.
+  // They carry the two channels of any stereo effect return through the
+  // amps; with no such effect they start identical and post Spread widens
+  // the result. Pre placement keeps the usual warm-up path above.
+  const bool widePost = rtMonoWide && !rtSpreadPre;
+  rtNamVoices = rtDualMono || widePost || preVoices == PreVoices::Awake
+                    ? NamEngine::Voices::Two
+                    : preVoices == PreVoices::Warming ? NamEngine::Voices::Warming
+                                                       : NamEngine::Voices::One;
+  rtTwoVoices = rtDualMono || widePost || (want && preVoices == PreVoices::Awake);
 }
 
 // After the chain stage: the engines just ran `numSamples` in the resolved
@@ -1063,7 +1085,11 @@ void TONE3000Processor::prepareToPlay(double sampleRate, int samplesPerBlock) {
       merged = chainMerge.active;
     }
     const bool stereoRig = stereoOutputDetected.load();
-    const auto g = imageStageGains(resolveBusImage(stereoEnabled.load(), merged, dualMonoEngaged(),
+    // Wide mono is a two-voice (TwoVoices) image, with the same balance law
+    // as Spread; prime the matrix for that rather than the old Mono identity.
+    const bool wideMono = monoAutoStereo.load() && !stereoEnabled.load() && stereoRig;
+    const auto g = imageStageGains(resolveBusImage(stereoEnabled.load(), merged,
+                                                   dualMonoEngaged() || wideMono,
                                                    cacheSpreadEnabled && stereoRig),
                                    stereoRig);
     for (auto* smoother : {&imageGainLtoL, &imageGainLtoR, &imageGainRtoL, &imageGainRtoR})
@@ -1943,10 +1969,14 @@ void TONE3000Processor::processImageStage(float* chL, float* chR, int numFrames,
   // Placed before the chain, Spread already ran (processBlock) and what
   // arrives here is its two voices.
   const BusImage busImage = resolveBusImage(rtStereoChains, chainMerge.active, rtTwoVoices,
-                                            cacheSpreadEnabled && stereoRig && !rtSpreadPre);
+                                            !monoRealMono.load() && cacheSpreadEnabled && stereoRig && !rtSpreadPre);
   const bool merged = busImage == BusImage::Merged;
   const bool twoChains = busImage == BusImage::TwoChains;
-  const bool spreadActive = busImage == BusImage::Spread;
+  // Wide mono with Post placement comes through here as TwoVoices (both
+  // NAM voices run), with Spread still layered on top. Pre placement already
+  // ran Spread before the chain, so it must not run it twice.
+  const bool widePost = rtMonoWide && !rtSpreadPre && !merged && !twoChains && stereoRig;
+  const bool spreadActive = busImage == BusImage::Spread || widePost;
   const bool monoFold = twoChains && !stereoRig;
 
   if (twoChains) {
@@ -1977,7 +2007,10 @@ void TONE3000Processor::processImageStage(float* chL, float* chR, int numFrames,
     if (!rtSpreadPre) {
       spread.setTarget(spreadParams(), spreadActive);
       if (spread.isRunning())
-        spread.process(image, rtStereoFx);
+        // Wide mono preserves every two-channel distinction (a stereo IR too),
+        // not only a built-in effect return; a plain mono chain has no side to
+        // keep, so the source is still its channel 0.
+        spread.process(image, rtStereoFx || rtMonoWide);
     }
   }
 
@@ -2269,6 +2302,12 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     rtChainChannels = juce::jmin(numChannels, 2);
     rtStereoRig = stereoRig;
     // rtDualMono was resolved up front, with the input fold.
+    // Wide mono: a mono chain on a stereo rig, unless Dual Mono (already two
+    // real takes) or the Real Mono setting is on. Spread's power is
+    // effectively on and both NAM voices run (see resolvePreVoices).
+    rtMonoWide = stereoRig && monoAutoStereo.load(std::memory_order_relaxed) &&
+                 !monoRealMono.load(std::memory_order_relaxed) && !rtStereoChains && !rtDualMono;
+    const bool spreadPower = !monoRealMono.load() && (cacheSpreadEnabled || rtMonoWide);
 
     // Spread before the chain (see setSpreadPre). The input stage left the
     // same signal on both channels; Spread turns it into the dry and the
@@ -2281,7 +2320,7 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     rtSpreadPre = spreadPreNow;
     resolvePreVoices();
     if (rtSpreadPre) {
-      spread.setTarget(spreadParams(), cacheSpreadEnabled && preVoices == PreVoices::Awake);
+      spread.setTarget(spreadParams(), spreadPower && preVoices == PreVoices::Awake);
       if (spread.isRunning())
         spread.process(buffer);
     }

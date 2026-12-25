@@ -225,6 +225,8 @@ ChainState ChainState::parse(const juce::var& v) {
   s.inputMode = inputModeFromString(str(v, "inputMode", "stereo"));
   s.dualMonoActive = boolean(v, "dualMonoActive");
   s.spreadPre = boolean(v, "spreadPre");
+  s.monoAutoStereo = boolean(v, "monoAutoStereo");
+  s.realMono = boolean(v, "realMono");
   s.stereoIrActive = boolean(v, "stereoIrActive");
   s.namSlimSizeDefault = num(v, "namSlimSizeDefault", 0);
   s.multiCore = boolean(v, "multiCore", true);

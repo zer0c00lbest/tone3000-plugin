@@ -104,6 +104,8 @@ public:
   virtual void setInputMode(const juce::String& mode) = 0;
   // Spread before the chain (true) or after it (see Processor.h, setSpreadPre).
   virtual void setSpreadPre(bool pre) = 0;
+  // Wide mono: false restores the plain true-mono chain (Processor.h, setMonoAutoStereo).
+  virtual void setMonoAutoStereo(bool enabled) = 0;
   virtual void setActiveEditChain(const juce::String& side) = 0;
   virtual void setNamSlimSizeDefault(double slimSize) = 0;
   virtual void setMultiCore(bool enabled) = 0;

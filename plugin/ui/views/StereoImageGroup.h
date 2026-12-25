@@ -44,6 +44,10 @@ public:
   // Align with the chains merged mid-chain: the deck's sections are held off
   // (native applies the delay alone before the sum).
   void setMerged(bool merged) { deck_.setSectionsOff(merged); }
+  // Wide mono: Spread is always on, owned by the Real Mono setting rather
+  // than the power switch. Shows its controls but hides the power button
+  // until the setting (or Stereo mode) turns the automatic image off.
+  void setForcedOn(bool on);
 
   void resized() override;
   // Right-click anywhere on the group toggles the deck.
@@ -60,6 +64,7 @@ private:
   Services& services_;
   ImageFeature feature_;
   ParamBinding enabled_;
+  bool forcedOn_ = false;
   std::unique_ptr<Advert> advert_;
   std::unique_ptr<ChromeIconButton> auto_;  // align only
   ParamKnob offset_;

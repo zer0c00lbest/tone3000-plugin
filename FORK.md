@@ -13,6 +13,12 @@ It starts from upstream `39e0060` and combines two upstream contributions by
   plug-ins in slots in the desktop standalone (VST3 and LV2 on Windows; VST3, LV2 and
   Audio Unit v2 on macOS; VST3, LV2 and optional LADSPA on Linux).
 
+## Wide mono is the default
+
+With **Real Mono** off (default), **Mono** mode is a hidden stereo Spread chain: every NAM block runs two voices so stereo ping-pong Delay repeats, stereo Reverb fields and other two-channel effects keep their image through the amp, and post-chain Spread adds its ADT double while preserving that side. The Spread Offset and advanced deck stay available.
+
+**Plugin Settings → Audio processing → Real Mono** turns this off for one NAM voice with no automatic Spread (a stereo effect or stereo IR can still make its own width).
+
 ## Add an effect
 
 1. Open **Plugin Settings → Display**. Enable **Show Effects** for the built-ins and/or

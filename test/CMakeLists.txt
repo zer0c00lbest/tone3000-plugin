@@ -46,6 +46,7 @@ target_sources(DspTests PRIVATE
     src/merge_tests.cpp
     src/midi_map_tests.cpp
     src/multicore_tests.cpp
+    src/mono_wide_tests.cpp
     src/nam_block_size_tests.cpp
     src/nam_normalize_tests.cpp
     src/nam_a2_engine_tests.cpp

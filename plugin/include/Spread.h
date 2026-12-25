@@ -122,11 +122,11 @@ public:
       the one caller. */
   void forceIdle();
 
-  /** Requires >= 2 channels. Seed the deck from channel 0, fading to the
-      mid signal for a stereo effect return. The bypass endpoints are each channel's
-      own untouched signal, so with a true stereo source in mono chain mode
-      (where the channels differ) the fade lands exactly on the input.
-      Writes the stereo image in place. */
+  /** Requires >= 2 channels. Seed the deck from channel 0, or with useMid
+      double the mid of a stereo effect return while preserving its side
+      (so ping-pong and stereo reverb images are not flattened). The bypass
+      endpoints are each channel's own untouched signal. Writes the stereo
+      image in place. */
   void process(juce::AudioBuffer<float>& buffer, bool useMid = false);
 
 private:

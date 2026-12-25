@@ -742,7 +742,11 @@ bool BlockCard::showsIrImage() const { return body() == Body::tone && block_.irI
 // chain merge images like one in a mono chain). Where it stays idle on a
 // mono chain (mono rig, dual mono) the IR already reports its own mono reason.
 bool BlockCard::spreadActive() const {
-  return outputImage(services_.chain.state(), spreadEnabled_.boolValue()) == OutputImage::spread;
+  const auto& chain = services_.chain.state();
+  // Wide mono's Spread keeps the effect/IR side (Processor passes useMid), so
+  // only a legacy manual Spread after the chain still rebuilds from channel 0
+  // and hides a stereo IR's own image.
+  return outputImage(chain, spreadEnabled_.boolValue()) == OutputImage::spread && !chain.monoAutoStereo;
 }
 
 bool BlockCard::irRunsStereo() const { return block_.irImage == IrImage::stereo && !spreadActive(); }

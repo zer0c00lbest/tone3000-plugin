@@ -237,7 +237,7 @@ flowchart LR
     RS --> OS(("×N ↑ *"))
     subgraph CHAINS["Tone chains, 48 kHz × oversampling factor"]
         direction LR
-        CL["Left chain\n(NAM / IR / effect blocks;\n2 voices in dual mono\nor under Spread Pre)"]
+        CL["Left chain\n(NAM / IR / effect blocks;\n2 voices in wide mono,\ndual mono or Spread Pre)"]
         CR["Right chain\n(stereo mode only)"]
     end
     OS --> CL
@@ -315,14 +315,18 @@ flowchart LR
   against a phase vocoder, candidates, chords, the two-octave range,
   listening results) is recorded in
   [`plugin/docs/pitch-shift.md`](plugin/docs/pitch-shift.md).
-- **Mono mode**: only the Left chain runs and the pan stage is skipped. With
-  Spread on, the chain output becomes an ADT-style stereo double, or, with
-  Spread placed Pre, the instrument is doubled ahead of the chain and each
-  side plays the amp on its own voice; see
-  [`plugin/docs/stereo-image.md`](plugin/docs/stereo-image.md) for the design
-  (it also covers the stereo-mode Align feature below, and what happens on a
-  rig that can't reproduce stereo at all: Spread stays idle and greyed out,
-  while stereo chains keep running and are summed to mono).
+- **Mono mode**: only the Left chain runs, and it is a wide stereo image by
+  default. Both NAM voices run, so built-in stereo effects (ping-pong Delay,
+  stereo Reverb, modulation phase, …) keep their two-channel image through the
+  amps; post-chain Spread adds its ADT double to the mid and preserves that
+  side rather than flattening it. With Spread placed Pre, the instrument is
+  doubled ahead of the chain and each side plays the amp on its own voice; see
+  [`plugin/docs/stereo-image.md`](plugin/docs/stereo-image.md) for the design.
+  **Plugin Settings → Audio processing → Real Mono** switches this off: Mono
+  then runs one NAM voice and ignores Spread; any stereo width then comes only
+  from a stereo effect or stereo IR after the last amp. On a rig that can't
+  reproduce stereo, Spread stays idle and greyed out, while stereo chains keep
+  running and are summed to mono.
 - **Stereo mode**: channel 0 feeds the Left chain and channel 1 the Right
   chain independently. The Balance trim scales each chain (12 dB opposing)
   before the pan knobs place them with a constant-power law, so a balance

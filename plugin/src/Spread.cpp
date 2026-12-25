@@ -97,9 +97,12 @@ void Spread::process(juce::AudioBuffer<float>& buffer, bool useMid) {
     // must land exactly on the input, never hard-copy ch0 onto ch1.
     const float xl = l[i];
     const float xr = r[i];
-    // Ping-pong repeats can sit on either side. Preserve both in the
-    // double and keep each original channel untouched for the dry fade.
-    const float source = leftOnly ? xl : xl + sourceMix.getNextValue() * (xr - xl);
+    // Ping-pong repeats can sit on either side. The source blends left →
+    // mid (sourceMix) for a stereo effect return; as it does, also blend in
+    // the original side so the two channels stay xl / xr plus the Spread
+    // delta instead of being flattened to the mid-only double.
+    const float sourceMixNow = leftOnly ? 0.0f : sourceMix.getNextValue();
+    const float source = xl + sourceMixNow * (xr - xl);
 
     // Crossover, blended toward its bypass (low = 0, high = the full band;
     // the filter keeps running so re-engaging blends into warm state).
@@ -137,8 +140,12 @@ void Spread::process(juce::AudioBuffer<float>& buffer, bool useMid) {
     const float lagOut = low + lag;
 
     const float wet = wetGain.getNextValue();
-    l[i] = xl + ((lagOnR ? refOut : lagOut) - xl) * wet;
-    r[i] = xr + ((lagOnR ? lagOut : refOut) - xr) * wet;
+    // The side-preserving weight follows sourceMix (0 when the source is
+    // left-only, 1 at the mid). Its ramps keep the switch between a mono
+    // source and a stereo effect return continuous at block boundaries.
+    const float side = (xl - source) * juce::jmin(1.0f, 2.0f * sourceMixNow);
+    l[i] = xl + (((lagOnR ? refOut : lagOut) + side) - xl) * wet;
+    r[i] = xr + (((lagOnR ? lagOut : refOut) - side) - xr) * wet;
   }
 
   // Disengage completes once the fade-out lands: output equals input again.

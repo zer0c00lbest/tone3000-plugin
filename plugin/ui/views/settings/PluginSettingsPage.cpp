@@ -134,6 +134,9 @@ PluginSettingsPage::PluginSettingsPage(Services& services)
       multiCore_("Multi-Core Processing",
                  "Spreads the work across CPU cores for more headroom: stereo chains process in parallel, and "
                  "oversampled NAM models split across cores. Doesn't change the sound."),
+      realMono_("Real Mono",
+                "Mono mode normally runs a hidden stereo Spread and keeps the effects' stereo image. "
+                "Turn this on to run a plain one-voice mono chain: no automatic Spread, no second NAM voice."),
       midi_("MIDI Mapping",
             "Control the plugin from pedals and knobs. Mappings are saved with the plugin and work in your DAW too."),
       midiSection_(services),
@@ -215,6 +218,11 @@ PluginSettingsPage::PluginSettingsPage(Services& services)
   // Multi-core.
   multiCore_.onChange = [this](bool on) { services_.chain.setMultiCore(on); };
   add(processing_, multiCore_);
+  realMono_.onChange = [this](bool on) {
+    services_.prefs.setBool(UiPrefs::kRealMono, on);
+    services_.backend.setMonoAutoStereo(!on);
+  };
+  add(processing_, realMono_);
 
   // MIDI Mapping.
   midi_.setInlineLabel();
@@ -285,7 +293,7 @@ void PluginSettingsPage::prefChanged(const juce::String& key) {
   if (key == UiPrefs::kShowHints || key == UiPrefs::kShowGateControl || key == UiPrefs::kShowPitchControl ||
       key == UiPrefs::kShowChainEffects ||
       key == UiPrefs::kShowPlugins || key == UiPrefs::kShowBlockSizeControl ||
-      key == UiPrefs::kShowBlockNormalizeControl)
+      key == UiPrefs::kShowBlockNormalizeControl || key == UiPrefs::kRealMono)
     syncPrefs();
 }
 
@@ -301,6 +309,7 @@ void PluginSettingsPage::syncPrefs() {
   const bool normalize = services_.prefs.getBool(UiPrefs::kShowBlockNormalizeControl, false);
   normalize_.setValue(normalize);
   normalize_.setExpanded(normalize);
+  realMono_.setValue(services_.prefs.getBool(UiPrefs::kRealMono, false));
 }
 
 // Calibration and oversampling are host parameters (so a project reopens as

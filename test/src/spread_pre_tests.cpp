@@ -430,7 +430,7 @@ TEST(SpreadPreTest, MonoAmpEndsTheStereoReturnBeforeAStereoCab) {
   EXPECT_LT(settledDiff(plain.second, withFx.second), 1.0e-5f);
 }
 
-TEST(SpreadPreTest, ChangingPostSourceDoesNotStepAtTheBufferBoundary) {
+TEST(SpreadPreTest, ChangingPostSourceKeepsStereoAndDoesNotStepAtTheBufferBoundary) {
   Spread deck;
   deck.prepare(kFs, kBlock);
   SpreadParams params;
@@ -453,7 +453,7 @@ TEST(SpreadPreTest, ChangingPostSourceDoesNotStepAtTheBufferBoundary) {
     if (block == 7 || block == 23)
       EXPECT_NEAR(last, 0.5f, 1.0e-6f);
     if (block == 15)
-      EXPECT_NEAR(last, 0.0f, 1.0e-6f);
+      EXPECT_NEAR(last, 0.5f, 1.0e-6f);  // the stereo side survives the mid-based double
   }
 }
 

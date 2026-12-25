@@ -78,6 +78,7 @@ private:
   FormLabel rateLabel_;
   SelectField osRate_{"Oversampling rate"};
   ToggleRow multiCore_;
+  ToggleRow realMono_;
 
   FieldRow midi_;
   MidiMapSection midiSection_;

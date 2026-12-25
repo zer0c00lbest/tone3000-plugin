@@ -17,6 +17,14 @@ Implementation:
 - Align and the mono sum at a chain merge: `plugin/include/MergeMixer.h`
 - Tests: `test/src/spread_tests.cpp`
 
+## Wide mono (the default)
+
+With **Plugin Settings → Audio processing → Real Mono** off (the default), a mono chain on a stereo rig is a hidden stereo Spread chain. Every NAM block runs two voices: mono sources start identical, but any two-channel distinction a built-in effect creates (ping-pong Delay, stereo Reverb, phase-offset modulation, a stereo IR) survives the amp instead of being folded before it. Both voices run even for a plain mono source so this path has no switch between cases; post-chain Spread then adds the ADT double.
+
+The post Spread preserves the side of a stereo effect return: it doubles the mid and adds the original side back, so the two channels stay their own signals plus the Spread delta. A ping-pong repeat stays on its side and a stereo reverb keeps its field; the side blend follows the existing source crossfade, so switching the return on and off stays sample-continuous. With **Pre** placement the existing Spread-before-chain path runs with both voices. Spread's Offset and deck controls remain available, while its power is owned by the setting and the power button is hidden.
+
+**Real Mono** turns the automatic image off: mono is then one NAM voice and Spread is ignored even if its old parameter is on (its group dims). Stereo width can still come from a stereo effect, or a stereo IR after the last amp, that makes its own two channels. Dual Mono input mode is separate and still runs its own two takes.
+
 ## Spread (mono chain mode)
 
 Spread turns one mono signal into a stereo image the way an engineer would

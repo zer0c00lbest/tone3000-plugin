@@ -62,6 +62,8 @@ public:
   static constexpr const char* kShowGateControl = "t3k.showGateControl";
   static constexpr const char* kShowPitchControl = "t3k.showPitchControl";
   static constexpr const char* kShowChainEffects = "t3k.showChainEffects";
+  // Settings → Real Mono: disable the default hidden stereo Spread in mono mode.
+  static constexpr const char* kRealMono = "t3k.realMono";
   static constexpr const char* kShowPlugins = "t3k.showPlugins";
   static constexpr const char* kShowPresetPcNumbers = "t3k.showPresetPcNumbers";
   static constexpr const char* kTunerMuted = "t3k.tunerMuted";

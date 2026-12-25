@@ -1575,6 +1575,11 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
   // Spread's placement on a mono chain: before the chain (two voices, one
   // per side of the double) or after it (see setSpreadPre).
   state->setProperty("spreadPre", isSpreadPre());
+  // Wide mono: a mono chain runs as a hidden two-voice Spread chain unless
+  // Real Mono is selected in Plugin Settings. The UI uses this to show the
+  // stereo image and balance control, not just the meter.
+  state->setProperty("monoAutoStereo", isMonoAutoStereo());
+  state->setProperty("realMono", monoRealMono.load());
   // True while an enabled IR block runs in true stereo, so a mono chain puts
   // two different channels out. The UI shows stereo output meters.
   state->setProperty("stereoIrActive", stereoIr);

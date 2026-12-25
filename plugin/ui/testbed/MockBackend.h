@@ -77,6 +77,7 @@ public:
   void setStereoMode(bool) override {}
   void setInputMode(const juce::String& mode) override;
   void setSpreadPre(bool pre) override;
+  void setMonoAutoStereo(bool) override {}
   void setActiveEditChain(const juce::String& side) override;
   void setNamSlimSizeDefault(double slimSize) override;
   void setMultiCore(bool enabled) override;

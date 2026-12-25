@@ -67,7 +67,11 @@ public:
         connection(t),
         audition(chain, t, toast),
         loadFlow(chain, connection, t, audition, browser),
-        updates(t, prefs, b.pluginVersion(), updateNotice) {}
+        updates(t, prefs, b.pluginVersion(), updateNotice) {
+    // Wide mono is a machine-wide preference; apply it when the editor
+    // attaches so Mono follows the Real Mono setting in Plugin Settings.
+    b.setMonoAutoStereo(!p.getBool(UiPrefs::kRealMono, false));
+  }
 
   Backend& backend;
   ToneSession& session;

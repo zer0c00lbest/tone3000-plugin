@@ -295,7 +295,11 @@ TEST(TimeEffectsProcessorTest, MonoDeviceAndPostSpreadKeepBothSidesOfBounce) {
     const auto plain = render(spread, 0);
     const auto bounced = render(spread, 1);
     EXPECT_GT(*std::max_element(plain.begin(), plain.end()), 0.1f);
-    EXPECT_LT(settledMaxChannelDiff(bounced, plain, 8192), 1.0e-5f);
+    if (spread)
+      EXPECT_GT(settledMaxChannelDiff(bounced, plain, 8192), 0.01f)
+          << "Spread on a stereo effect return keeps the ping-pong repeats on their sides";
+    else
+      EXPECT_LT(settledMaxChannelDiff(bounced, plain, 8192), 1.0e-5f);
   }
 }
 

@@ -496,6 +496,16 @@ public:
   void setSpreadPre(bool pre);
   bool isSpreadPre() const noexcept { return spreadPre.load(std::memory_order_relaxed); }
 
+  // Wide mono (the default from Plugin Settings → Real Mono off): a mono
+  // chain is secretly a two-channel Spread chain. Built-in stereo effects
+  // keep their stereo image through the NAM voices, and Spread runs as if
+  // its power switch were always on (Post, or Pre when set). Off restores
+  // the old true-mono chain. A machine-wide setting, applied by the editor.
+  void setMonoAutoStereo(bool enabled);
+  bool isMonoAutoStereo() const noexcept {
+    return monoAutoStereo.load(std::memory_order_relaxed);
+  }
+
   // True while dual mono is actually in effect: the mode is selected, the
   // chain is mono, and the rig both supplies and reproduces two channels.
   // Atomics only, so the audio thread and getChainState can both ask.
@@ -1407,6 +1417,11 @@ private:
   // Two under Dual Mono; under Spread Pre, whatever its second voice is
   // doing (preVoices); One otherwise.
   NamEngine::Voices rtNamVoices = NamEngine::Voices::One;
+  // Wide mono this callback: a mono chain on a stereo rig with the wide
+  // mono setting on. It always runs both NAM voices so stereo effect
+  // returns survive an amp, and Spread doubles after the chain (unless
+  // its placement is Pre, where the normal pre-Spread path takes over).
+  bool rtMonoWide = false;
   // The chain's two channels carry two different signals this callback, one
   // per voice: Dual Mono, or Spread Pre powered with its second voice awake.
   // Balance trims the two voices against each other and the block analyzers
@@ -1560,17 +1575,21 @@ private:
   void applyOversamplingSettings();
 
   // NAM engine voice count the current mode requires (see NamEngine.h):
-  // two for a mono chain in Dual Mono or with Spread placed Pre, one
-  // otherwise. Deliberately keyed on
+  // two for a mono chain in Dual Mono, with Spread placed Pre, or under
+  // wide mono; one otherwise. Deliberately keyed on
   // the mode alone, not the rig: a rig change always comes through
   // prepareToPlay, which re-prepares (prewarms) every engine, so a voice
   // that idled on a mono rig never resumes with stale history. The loader
   // builds this many voices; the apply path and the helper below enforce it.
   int wantedNamVoices() const noexcept {
-    return !stereoEnabled.load(std::memory_order_relaxed) &&
-                   (getInputMode() == InputMode::DualMono || isSpreadPre())
-               ? 2
-               : 1;
+    if (stereoEnabled.load(std::memory_order_relaxed))
+      return 1;
+    if (getInputMode() == InputMode::DualMono)
+      return 2;
+    // Real Mono disables Spread even when its old parameter is still on.
+    if (monoRealMono.load(std::memory_order_relaxed))
+      return 1;
+    return isSpreadPre() || monoAutoStereo.load(std::memory_order_relaxed) ? 2 : 1;
   }
   // Rebuild (from the in-memory model cache, off-thread) every loaded NAM
   // engine whose voice count differs from wantedNamVoices(). Voices are
@@ -1734,6 +1753,11 @@ private:
   //    right before they are summed (see processImageStage).
   Spread spread;
   std::atomic<bool> spreadPre{false};  // placement; see setSpreadPre
+  // Wide mono setting; off = true mono. See setMonoAutoStereo.
+  std::atomic<bool> monoAutoStereo{false};
+  // The Real Mono setting: mono chain is one true-mono voice and never
+  // Spreads, even if an old spreadEnabled parameter says on.
+  std::atomic<bool> monoRealMono{false};
   // The cached Spread parameters, decoded (audio thread). Placed before
   // the chain, Spread drops its precedence trim (see SpreadParams).
   SpreadParams spreadParams() const noexcept {
