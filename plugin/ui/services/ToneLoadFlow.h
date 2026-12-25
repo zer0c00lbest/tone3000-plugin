@@ -35,14 +35,18 @@ public:
 
   // Open (true) or close (false) the in-plugin tone browser.
   std::function<void(bool show)> onShowBrowser;
+  // A picked plug-in landed: open its card, where its editor shows.
+  std::function<void(const std::string& blockId)> onPluginAdded;
 
   // The gallery's + / swap and the detail card's ⇄: `targetId` is an insert
-  // slot (add there) or a tone block (replace it). An insert with built-in
-  // effects available can open offline. Swaps still need the catalog.
-  void select(ChainSide side, const std::string& targetId, bool offerEffects = false);
+  // slot (add there) or a tone block (replace it). An insert with local
+  // effects or plug-ins available can open offline. Swaps still need the catalog.
+  void select(ChainSide side, const std::string& targetId, bool offerLocal = false);
   bool hasInsertTarget() const { return !pendingInsertId_.empty(); }
-  // A local effect lands directly in the slot. Success closes the browser.
+  // A built-in effect lands directly in the slot. Success closes the browser.
   bool pickEffect(ChainEffect effect);
+  // A hosted plug-in lands directly in the slot. Returns its block id or "".
+  std::string pickPlugin(const juce::File&, juce::String& error);
   // Abandon the pending target (browser closed without picking, logout,
   // preset load), and with it whatever was auditioning there.
   void clearPendingTargets();
@@ -56,7 +60,7 @@ public:
   bool pickAuditioned(const Tone& tone);
 
 private:
-  void addModel(ChainSide side, const std::string& insertBlockId, bool offerEffects);
+  void addModel(ChainSide side, const std::string& insertBlockId, bool offerLocal);
   void swapBlock(const std::string& blockId);
   // A resolved tone landed (a browser pick).
   void toneSelected(const Tone& tone);

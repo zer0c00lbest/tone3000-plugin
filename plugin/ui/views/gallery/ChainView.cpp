@@ -260,6 +260,8 @@ void ChainView::describeTiles() {
         text << (item.params.enabled ? ", enabled" : ", bypassed");
         if (item.isEffect())
           text << ", Effects, " << ToneImage::effectReadout(item);
+        else if (item.isPlugin())
+          text << ", plug-in, " << ToneImage::pluginStatus(item);
         else
           text << (item.loadFailed ? ", load failed" : item.modelLoading || !item.loaded ? ", loading" : ", loaded");
       } else {

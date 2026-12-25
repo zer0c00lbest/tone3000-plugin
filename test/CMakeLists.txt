@@ -62,6 +62,8 @@ target_sources(DspTests PRIVATE
     src/pitch_effects_tests.cpp
     src/modulation_effects_tests.cpp
     src/effect_library_tests.cpp
+    src/hosted_plugin_tests.cpp
+    src/hosted_editor_layout_tests.cpp
     src/spread_pre_tests.cpp
     src/spread_tests.cpp
     src/state_cache_tests.cpp
@@ -85,6 +87,9 @@ target_sources(DspTests PRIVATE
     ../plugin/src/PresetBackup.cpp
     ../plugin/src/PresetManager.cpp
     ../plugin/src/Processor.cpp
+    ../plugin/src/HostedPlugin.cpp
+    ../plugin/src/HostedEditorLayout.cpp
+    ../plugin/src/ProcessorPlugins.cpp
     ../plugin/src/ProcessorChain.cpp
     ../plugin/src/ProcessorHistory.cpp
     ../plugin/src/ProcessorModelLoader.cpp

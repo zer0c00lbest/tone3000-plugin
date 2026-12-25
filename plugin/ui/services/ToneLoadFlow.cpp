@@ -38,24 +38,24 @@ ToneLoadFlow::ToneLoadFlow(ChainStore& chain, ConnectionGate& connection, ToneSe
 
 ToneLoadFlow::~ToneLoadFlow() { session_.onToneSelected = nullptr; }
 
-void ToneLoadFlow::select(ChainSide side, const std::string& targetId, bool offerEffects) {
+void ToneLoadFlow::select(ChainSide side, const std::string& targetId, bool offerLocal) {
   const auto* item = chain_.state().findBlock(targetId);
-  if (item != nullptr && item->isEffect()) return;
+  if (item != nullptr && (item->isEffect() || item->isPlugin())) return;
   if (item != nullptr && item->isTone()) swapBlock(targetId);
-  else addModel(side, targetId, offerEffects);
+  else addModel(side, targetId, offerLocal);
 }
 
 // Add: remember the clicked insert slot, then open the browser. The slot's
 // lane goes to native state as the fallback for when the slot id goes stale,
 // e.g. undone away mid-flow.
-void ToneLoadFlow::addModel(ChainSide side, const std::string& insertBlockId, bool offerEffects) {
+void ToneLoadFlow::addModel(ChainSide side, const std::string& insertBlockId, bool offerLocal) {
   auto open = [this, side, insertBlockId] {
     pendingSwapId_.clear();
     pendingInsertId_ = insertBlockId;
     if (chain_.state().severalLanes()) chain_.setActiveSide(side);
     if (onShowBrowser) onShowBrowser(true);
   };
-  if (offerEffects && !insertBlockId.empty() && !session_.online()) open();
+  if (offerLocal && !insertBlockId.empty() && !session_.online()) open();
   else connection_.requireConnection(std::move(open));
 }
 
@@ -66,6 +66,18 @@ bool ToneLoadFlow::pickEffect(ChainEffect effect) {
   pendingInsertId_.clear();
   if (onShowBrowser) onShowBrowser(false);
   return true;
+}
+
+std::string ToneLoadFlow::pickPlugin(const juce::File& file, juce::String& error) {
+  if (!hasInsertTarget()) return {};
+  audition_.stop();
+  const auto slot = pendingInsertId_;
+  auto id = chain_.addPlugin(file, slot, error);
+  if (!id.empty()) {
+    pendingInsertId_.clear();
+    if (onShowBrowser) onShowBrowser(false);
+  }
+  return id;
 }
 
 // Swap: remember the target block, stand the browser where its tone came

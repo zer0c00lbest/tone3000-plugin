@@ -41,7 +41,7 @@ public:
   void paint(juce::Graphics& g) override;
   void paintOverChildren(juce::Graphics& g) override;
   void resized() override;
-  bool isInterestedInFileDrag(const juce::StringArray&) override { return !block_.isEffect(); }
+  bool isInterestedInFileDrag(const juce::StringArray&) override { return !block_.isEffect() && !block_.isPlugin(); }
   void focusOfChildComponentChanged(FocusChangeType) override { setHovered(hovered_); }
 
 protected:

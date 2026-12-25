@@ -26,9 +26,11 @@ public:
   // gallery tiles pin it to 64.
   void setTone(const juce::String& imageUrl, const juce::String& gear, bool local,
                int glyphSize = 0);
-  // Built-in effects share the tile's rounded artwork, glow and bypass fade.
+  // Built-in effects and hosted plug-ins share the tile artwork, glow and bypass fade.
   void setEffect(const ChainItem& block);
   static juce::String effectReadout(const ChainItem& block);
+  void setPlugin(const ChainItem& block);
+  static juce::String pluginStatus(const ChainItem& block);
   // Clip to rounded corners (the tile's overflow: hidden face).
   void setCornerRadius(float radius);
   // Inset energy glow composited over the art (screen blend).

@@ -20,6 +20,7 @@ ToneImage::ToneImage(ImageLoader& loader) : loader_(loader) {
 }
 
 namespace {
+
 // SVG paths on a shared 56 x 40 grid. The tile and card rasterise the
 // glyph with its title once, independently of the changing value below.
 const char* effectPath(ChainEffect effect) {
@@ -123,6 +124,30 @@ void ToneImage::setEffect(const ChainItem& block) {
   jassert(block.isEffect());
   const auto* path = effectPath(block.effect);
   const auto value = effectReadout(block);
+  if (effectPath_ == path && effectName_ == block.tone.title) {
+    // Keep the cached art and glow during a knob drag.
+    if (effectValue_ != value) {
+      effectValue_ = value;
+      repaint(effectValueBox(getLocalBounds()));
+    }
+    return;
+  }
+  if (url_.isNotEmpty()) setTone({}, {}, false);  // retire any artwork request from the previous block
+  effectPath_ = path;
+  effectName_ = block.tone.title;
+  effectValue_ = value;
+  base_ = {};
+  repaint();
+}
+
+juce::String ToneImage::pluginStatus(const ChainItem& block) {
+  return block.loaded ? block.tone.format.toUpperCase() : block.modelLoading ? "Loading" : "Offline";
+}
+
+void ToneImage::setPlugin(const ChainItem& block) {
+  jassert(block.isPlugin());
+  static constexpr auto* path = "M21 2v10 M35 2v10 M13 12h30 M16 12v7a12 12 0 0 0 24 0v-7 M28 31v7";
+  const auto value = pluginStatus(block);
   if (effectPath_ == path && effectName_ == block.tone.title) {
     // Keep the cached art and glow during a knob drag.
     if (effectValue_ != value) {

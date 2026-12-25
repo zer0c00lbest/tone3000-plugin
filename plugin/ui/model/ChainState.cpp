@@ -168,9 +168,9 @@ ChainItem parseItem(const juce::var& v) {
   const auto kind = str(v, "kind", "insert");
   if (kind == "effect")
     item.effect = effectFromString(str(v, "effect"));
-  item.isInsert = kind != "tone" && !item.isEffect();
-  if (item.isInsert)
-    return item;
+  item.plugin = kind == "vst3";
+  item.isInsert = kind != "tone" && !item.isEffect() && !item.plugin;
+  if (item.isInsert) return item;
   item.params = parseParams(v["params"], item.effect);
   if (item.isEffect()) {
     // Reuse the tile's label and accessibility text without a catalog identity.
@@ -178,6 +178,15 @@ ChainItem parseItem(const juce::var& v) {
     item.tone.format = effectToString(item.effect);
     item.tone.local = true;
     item.loaded = true;
+    return item;
+  }
+  if (item.plugin) {
+    item.tone.title = str(v, "pluginName", "VST3");
+    item.tone.format = str(v, "pluginFormat", "VST3").toLowerCase();
+    item.tone.local = true;
+    item.loaded = boolean(v, "loaded", false);
+    item.modelLoading = boolean(v, "modelLoading", false);
+    item.loadFailed = !item.loaded && !item.modelLoading;
     return item;
   }
   item.tone = parseTone(v["tone"]);

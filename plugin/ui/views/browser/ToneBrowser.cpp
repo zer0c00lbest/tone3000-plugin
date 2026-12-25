@@ -7,6 +7,7 @@
 #include "core/Paint.h"
 #include "core/Theme.h"
 #include "widgets/MenuRow.h"
+#include "widgets/PluginPicker.h"
 #include "widgets/Popover.h"
 
 namespace t3k::ui {
@@ -209,11 +210,12 @@ ToneBrowser::ToneBrowser(Services& services)
   services_.prefs.addListener(this);
   services_.zoom.addListener(this);
   syncEffects();
+  syncPlugins();
   if (signedOut() && !authPending()) state_.audio.reset();  // it went with the session
   // Back to the page this screen was left on, so long as it is the same
   // kind of page (a signed-in search page, or the signed-out trending feed);
   // a fresh visit, or one across a sign-in / out, fetches.
-  if (effects_ && !services_.session.online()) {
+  if ((effects_ || plugins_) && !services_.session.online()) {
     offline_ = true;
     loading_ = false;
     rebuildBody();
@@ -247,14 +249,45 @@ void ToneBrowser::syncEffects() {
   }
 }
 
+void ToneBrowser::syncPlugins() {
+  if (services_.loadFlow.hasInsertTarget() && services_.prefs.getBool(UiPrefs::kShowPlugins, false)) {
+    if (!plugins_ && services_.backend.supportsHostedPlugins()) {
+      plugins_ = std::make_unique<PluginPicker>(services_.backend, "Plug-ins");
+      plugins_->setLeadingIcon(Icon::Plus, 14);
+      plugins_->setExplicitFocusOrder(2);
+      plugins_->onPick = [this](const juce::File& file) {
+        if (pickingId_) return;
+        auto& services = services_;
+        juce::String error;
+        const auto id = services.loadFlow.pickPlugin(file, error);
+        if (id.empty())
+          services.toast.show(error.isEmpty() ? "Choose an empty slot and try again." : error);
+        else if (services.loadFlow.onPluginAdded)
+          services.loadFlow.onPluginAdded(id);
+        else if (!services.backend.showPlugin(id))
+          services.toast.show("Plug-in added. Its editor could not open.");
+      };
+      addChildComponent(*plugins_);
+    }
+  } else if (plugins_) {
+    plugins_->close();
+    if (plugins_->hasKeyboardFocus(true)) back_.grabKeyboardFocus();
+    plugins_.reset();
+  }
+}
+
 void ToneBrowser::visibilityChanged() {
   // The menu lives on the root overlay, above takeovers such as the tuner.
-  if (!isVisible() && effects_) effects_->close();
+  if (!isVisible()) {
+    if (effects_) effects_->close();
+    if (plugins_) plugins_->close();
+  }
 }
 
 void ToneBrowser::prefChanged(const juce::String& key) {
-  if (key != UiPrefs::kShowChainEffects) return;
-  syncEffects();
+  if (key == UiPrefs::kShowChainEffects) syncEffects();
+  else if (key == UiPrefs::kShowPlugins) syncPlugins();
+  else return;
   rebuildBody();
 }
 
@@ -529,6 +562,11 @@ void ToneBrowser::rebuildBody() {
     effects_->setVisible(!signInPage);
     effects_->setEnabled(!pickingId_);
   }
+  if (plugins_) {
+    if (signInPage || pickingId_) plugins_->close();
+    plugins_->setVisible(!signInPage);
+    plugins_->setEnabled(!pickingId_);
+  }
 
   // The search box exists only for a session; signed out the filter row is
   // the gear chips alone (the trending feed's one filter). A profile
@@ -553,7 +591,7 @@ void ToneBrowser::rebuildBody() {
       if (onSignIn) onSignIn();
     };
   } else if (showError) {
-    const auto* copy = offline_ ? (effects_ ? kOffline : "Connect to browse tones.") : kFetchError;
+    const auto* copy = offline_ ? ((effects_ || plugins_) ? kOffline : "Connect to browse tones.") : kFetchError;
     bodyPrompt_ = std::make_unique<BrowserPrompt>(false, copy, kErrorMaxWidth, makeFilledButton("Try again"));
     bodyPrompt_->button().onClick = [this] { fetch(); };
   }
@@ -618,9 +656,16 @@ void ToneBrowser::resized() {
   const int colW = std::min(kColumnWidth, w);
   back_.setTopLeftPosition((w - colW) / 2, kPadTop);
   signInBack_.setTopLeftPosition((w - colW) / 2, kPadTop);
-  if (effects_)
-    effects_->setTopLeftPosition(back_.getX() + colW - effects_->getWidth(),
-                                kPadTop + (BackLink::kHeight - effects_->getHeight()) / 2);
+  int pickerRight = back_.getX() + colW;
+  if (plugins_) {
+    plugins_->setTopLeftPosition(pickerRight - plugins_->getWidth(),
+                                 kPadTop + (BackLink::kHeight - plugins_->getHeight()) / 2);
+    pickerRight -= plugins_->getWidth() + 8;
+  }
+  if (effects_) {
+    effects_->setTopLeftPosition(pickerRight - effects_->getWidth(),
+                                 kPadTop + (BackLink::kHeight - effects_->getHeight()) / 2);
+  }
   const int top = kPadTop + BackLink::kHeight;
   const int h = std::max(0, getHeight() - top);
 

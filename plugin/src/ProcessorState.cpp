@@ -184,13 +184,13 @@ void TONE3000Processor::seedMachineDefaultParameters() {
   applyMachineDefaultParameters(juce::PropertiesFile(userSettingsOptions()));
 }
 
-juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& block) {
+juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& block, bool history) {
   juce::ValueTree blockState("ChainBlock");
 
   blockState.setProperty("id", juce::String(block.id), nullptr);
   blockState.setProperty("type", chainBlockTypeToString(block.type), nullptr);
   blockState.setProperty("enabled", block.enabled, nullptr);
-  if (!isEffect(block.type)) {
+  if (isModel(block.type)) {
     blockState.setProperty("normalize", block.normalizeEnabled, nullptr);
     blockState.setProperty("slimSize", block.namSlimSize, nullptr);
     blockState.setProperty("irStereo", block.irStereoEnabled, nullptr);
@@ -202,7 +202,9 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
   if (isEffect(block.type)) {
     for (const auto& c : effectControls(chainEffect(block.type)))
       blockState.setProperty(c.key, block.effectParams.*c.member, nullptr);
-  } else if (isModel(block.type)) {
+  }
+  if (block.plugin) block.plugin->write(blockState, history);
+  if (isModel(block.type)) {
     blockState.setProperty("toneId", block.toneId, nullptr);
     blockState.setProperty("toneJson", block.toneJson, nullptr);
     blockState.setProperty("activeModelId", block.activeModelId, nullptr);
@@ -234,6 +236,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       if (value.isDouble() || value.isInt() || value.isInt64())
         setEffectParam(block.effectParams, kind, key, static_cast<double>(value));
     }
+  } else if (block.type == ChainBlockType::VST3) {
+    // Power, order and gain edits belong to the chain. Undoing one must
+    // leave the vendor's live controls and open window alone.
+    if (!block.plugin || !block.plugin->matchesHistory(blockState)) {
+      block.plugin = HostedPlugin::read(blockState);
+      block.loaded = false;
+      block.modelLoading = supportsHostedPlugins();
+      block.loadFailed = !block.modelLoading;
+      if (block.modelLoading) triggerAsyncUpdate();
+    }
   } else {
     block.normalizeEnabled = static_cast<bool>(blockState.getProperty("normalize", true));
     block.irStereoEnabled = static_cast<bool>(blockState.getProperty("irStereo", true));
@@ -257,7 +269,6 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
     prepareBlockForChainRate(block);
   }
 }
-
 void TONE3000Processor::serializeChainToTree(
     const std::vector<std::unique_ptr<ChainBlock>>& blocks, juce::ValueTree& chainState,
     bool includeModelData) const {
@@ -267,11 +278,15 @@ void TONE3000Processor::serializeChainToTree(
     const ChainBlock* block = committedBlock(*live);
     if (block == nullptr)
       continue;
-    juce::ValueTree blockState = serializeBlockSettings(*block);
+    juce::ValueTree blockState = serializeBlockSettings(*block, !includeModelData);
 
-    if (includeModelData && isEffect(block->type)) {
+    if (includeModelData && (isEffect(block->type) || block->type == ChainBlockType::VST3)) {
       // Older versions see a free slot here. See chain_snapshot::blockType.
-      blockState.setProperty("effectType", chainBlockTypeToString(block->type), nullptr);
+      blockState.setProperty("effectType",
+                             block->type == ChainBlockType::VST3
+                                 ? (blockState.hasProperty("pluginFormat") ? "plugin" : "vst3")
+                                 : chainBlockTypeToString(block->type),
+                             nullptr);
       blockState.setProperty("type", "insert", nullptr);
     }
 
@@ -319,6 +334,7 @@ void TONE3000Processor::serializeChainToTree(
 }
 
 void TONE3000Processor::getStateInformation(juce::MemoryBlock& destData) {
+  capturePluginStates();
   juce::ValueTree state("TONE3000State");
   state.setProperty("schemaVersion", kStateSchemaVersion, nullptr);
 

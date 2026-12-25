@@ -12,15 +12,30 @@ AddTile::AddTile(Services& services, std::string blockId, int size)
     : GalleryTile(services, std::move(blockId), size) {
   services.prefs.addListener(this);
   prefChanged(UiPrefs::kShowChainEffects);
+  prefChanged(UiPrefs::kShowChainEffects);
+  prefChanged(UiPrefs::kShowPlugins);
 }
 
 AddTile::~AddTile() { services().prefs.removeListener(this); }
 
 void AddTile::prefChanged(const juce::String& key) {
-  if (key != UiPrefs::kShowChainEffects) return;
-  const bool effects = services().prefs.getBool(key, false);
-  setHelpText(help::text(effects ? help::Key::addTileWithEffects : help::Key::addTile));
-  setTitle(effects ? "Add Tone or Effect" : "Add Tone");
+  if (key != UiPrefs::kShowChainEffects && key != UiPrefs::kShowPlugins) return;
+  const bool effects = services().prefs.getBool(UiPrefs::kShowChainEffects, false);
+  const bool plugins = services().backend.supportsHostedPlugins() &&
+                       services().prefs.getBool(UiPrefs::kShowPlugins, false);
+  if (effects && plugins) {
+    setHelpText("Add a tone, built-in effect or installed audio plug-in.");
+    setTitle("Add Tone, Effect or Plug-in");
+  } else if (plugins) {
+    setHelpText("Add a tone or an installed audio plug-in.");
+    setTitle("Add Tone or Plug-in");
+  } else if (effects) {
+    setHelpText(help::text(help::Key::addTileWithEffects));
+    setTitle("Add Tone or Effect");
+  } else {
+    setHelpText(help::text(help::Key::addTile));
+    setTitle("Add Tone");
+  }
 }
 
 void AddTile::setRouting(Routing routing) {

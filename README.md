@@ -1,5 +1,7 @@
 # TONE3000 Plugin
 
+> **Personal effects fork:** this branch adds built-in effects and hosted plug-in inserts to the chain. See [FORK.md](FORK.md) for enabling them, attribution, compatibility notes and build results.
+
 A JUCE-based audio plugin (VST3, AU, CLAP, LV2, Standalone) that loads
 **Neural Amp Modeler (NAM)** captures and **impulse responses (IRs)** straight
 from [TONE3000](https://www.tone3000.com). No manual file downloads: browse
@@ -191,6 +193,7 @@ The plugin is a JUCE processor running a chain of NAM and IR blocks, anchored
 at 48 kHz (a Lanczos resampler wraps the chain when the host rate differs,
 bypassed at 48 kHz).
 
+
 ### Built-in effects
 
 Enable **Show Effects** in **Plugin Settings → Display**. Open an empty
@@ -201,6 +204,20 @@ the main controls. **Advanced** reveals finer settings for that effect.
 The [12 built-in effects](plugin/docs/chain-effects.md) cover time,
 modulation, pitch and envelope tracking. All work offline. Hiding the
 menu keeps your existing blocks audible and editable.
+
+
+### Use an installed effect in the desktop app
+
+In the standalone app, turn on **Plugin Settings → Display → Show Plug-ins**.
+Choose an empty **+**, then **Plug-ins**. Pick a trusted VST3 or LV2.
+On macOS you can also use Audio Unit v2 components. Linux builds with the
+LADSPA SDK also support LADSPA. The block shows the plug-in controls next
+to level, mix and EQ. Use the window button to open the full editor in its
+own window. **Show in card** or closing that window brings it back. Drag the tile
+before or after an amp to change what the effect hears.
+
+The [plug-in guide](plugin/docs/hosted-plugins.md) explains offline recall,
+latency, missing plug-ins and what happens when you move a preset.
 
 ### Signal flow
 

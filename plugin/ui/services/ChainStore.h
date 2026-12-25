@@ -37,9 +37,11 @@ public:
   void removeListener(Listener* l) { listeners.remove(l); }
 
   // Actions (each resyncs afterwards)
-  // Add a tone or a built-in effect at an insert slot. Returns the new blockId or "" on failure.
+  // Add a tone, built-in effect or hosted plug-in at an insert slot.
+  // Returns the new blockId or "" on failure.
   std::string loadTone(const juce::String& toneJson, const std::string& targetInsertId = {});
   std::string addEffect(ChainEffect effect, const std::string& targetInsertId = {});
+  std::string addPlugin(const juce::File&, const std::string& slot, juce::String& error);
   // Load a local .nam/.wav file or a folder of them ("" = success, else a
   // user-facing error).
   juce::String loadLocalTonePath(const juce::File& source, const std::string& targetId);

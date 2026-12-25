@@ -154,10 +154,12 @@ struct ChainItem {
   std::optional<double> outputLevelDbu;
   BlockParams params;
   ChainEffect effect = ChainEffect::none;
+  bool plugin = false;
 
-  // Both built-in effects and loaded tones occupy a playable, movable tile.
+  // Tones, built-in effects and hosted plug-ins occupy a playable, movable tile.
   bool isTone() const { return !isInsert; }
   bool isEffect() const { return effect != ChainEffect::none; }
+  bool isPlugin() const { return plugin; }
 };
 
 struct PresetInfo {

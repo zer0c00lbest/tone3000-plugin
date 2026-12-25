@@ -62,16 +62,19 @@ ToneTile::~ToneTile() {
 
 void ToneTile::setBlock(const ChainItem& block) {
   // A local file wears the TONE3000 tone it matches.
-  block_ = block.isEffect() ? block : services().identity.shown(block);
+  block_ = (block.isEffect() || block.isPlugin()) ? block : services().identity.shown(block);
   enabled_ = block.params.enabled;
   const auto& tone = block_.tone;
-  setHelpText(help::toneTile(tone.title, block.isEffect()));
+  setHelpText(block.isPlugin() ? tone.title + ". Click to edit this plug-in."
+                               : help::toneTile(tone.title, block.isEffect()));
   setTitle(tone.title);
   power_.setTitle("Enable " + tone.title);
   remove_.setTitle("Remove " + tone.title);
-  swap_.setVisible(!block.isEffect());
+  swap_.setVisible(!block.isEffect() && !block.isPlugin());
   if (block.isEffect()) {
     image_.setEffect(block);
+  } else if (block.isPlugin()) {
+    image_.setPlugin(block);
   } else {
     swap_.setTitle("Replace " + tone.title);
     image_.setTone(tone.artwork(), tone.gear, tone.local, kGlyphSize);
@@ -80,7 +83,7 @@ void ToneTile::setBlock(const ChainItem& block) {
 }
 
 void ToneTile::toneIdentityChanged() {
-  if (block_.isEffect()) return;
+  if (block_.isEffect() || block_.isPlugin()) return;
   if (const auto* block = services().chain.state().findBlock(block_.blockId)) setBlock(*block);
 }
 
@@ -88,12 +91,13 @@ void ToneTile::toneIdentityChanged() {
 // (the previous model keeps playing, so `loaded` stays true) and `!loaded`
 // covers fresh blocks that have nothing to play yet.
 void ToneTile::syncState() {
-  const bool busy = !block_.isEffect() && (block_.modelLoading || (!block_.loaded && !block_.loadFailed));
+  const bool busy = !block_.isEffect() && !block_.isPlugin() &&
+                    (block_.modelLoading || (!block_.loaded && !block_.loadFailed));
   const bool armed = dropArmed();
   image_.setVisible(!armed);
   imageFade_.animateTo(enabled_ && !busy && !block_.loadFailed ? 1.0f : kDimmedImage, kImageFadeMs);
   dots_.setVisible(!armed && busy && !block_.loadFailed);
-  retry_.setVisible(!armed && block_.loadFailed);
+  retry_.setVisible(!armed && block_.loadFailed && !block_.isPlugin());
   chrome_.setVisible(!armed);
   ledSlot_.setVisible(!armed);
   power_.setOn(enabled_);
@@ -116,7 +120,7 @@ std::vector<ContextMenu::Item> ToneTile::menuItems() {
       {"Copy", Icon::Copy, help::Key::copyBlock,
        [this] { this->services().chain.copyBlock(blockId()); }},
   };
-  if (block_.isEffect()) {
+  if (block_.isEffect() || block_.isPlugin()) {
     items.push_back({enabled_ ? "Bypass" : "Enable", Icon::Power, help::Key::blockPower,
                      [this, wasOn = enabled_] { if (enabled_ == wasOn) togglePower(); }});
     items.push_back({"Remove", Icon::Trash2, help::Key::removeBlock,

@@ -125,6 +125,7 @@ private:
   void auditionChanged() override;
   void prefChanged(const juce::String& key) override;
   void syncEffects();
+  void syncPlugins();
   void zoomChanged() override { resized(); }
 
   bool signedOut() const { return !services_.session.authenticated(); }
@@ -181,6 +182,7 @@ private:
   BackLink back_;         // ← SELECT TONE: closes the browser
   BackLink signInBack_;   // the sign-in page's bare ←: back to the cards
   std::unique_ptr<EffectChoices> effects_;
+  std::unique_ptr<class PluginPicker> plugins_;
 
   // The 1x body: pinned search box and filter row, the scrolled column, the
   // paginator pinned under it.

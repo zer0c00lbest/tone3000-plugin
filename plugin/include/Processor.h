@@ -90,6 +90,18 @@ public:
   // Built-ins have no model file. Reject a stale explicit destination so
   // a delayed browser click cannot modify a different lane.
   std::string addEffect(ChainEffect effect, const std::string& targetInsertId = {});
+  // Hosted plug-ins have no model file either. Reject a stale explicit
+  // destination so a delayed browser click cannot modify a different lane.
+  std::string addPlugin(HostedPlugin::Ptr, const std::string& targetInsertId = {});
+  bool supportsHostedPlugins() const;
+  bool showHostedEditor(const std::string& blockId);
+  // The block's attached effect, or null while it is offline or loading.
+  // Message thread only. Drop the reference before returning to the loop.
+  HostedPlugin::Ptr hostedPlugin(const std::string& blockId);
+  // Retire effects whose last other owner (an inline editor) just let go.
+  void serviceHostedPluginsSoon();
+  bool reconnectPlugin(std::string blockId, const juce::File&, juce::String& error);
+  void closeHostedEditors();
   // Load a tone into an insert slot. `targetInsertId` is the insert block the
   // user clicked (the UI remembers it across the tone-select flow); the new
   // tone block takes that slot's position. When the id is absent or
@@ -229,7 +241,7 @@ public:
   // re-queues the block's active model through the background loader. The
   // simplest recovery when tone3000.com was unreachable mid-load.
   bool retryModelLoad(const std::string& blockId);
-  bool removeChainBlock(const std::string& blockId);
+  bool removeChainBlock(std::string blockId);
   bool reorderChainBlocks(const std::vector<std::string>& newOrder);
   // Move a block into another live lane ("left", "right", "head", "tail")
   // at the given index: the drag across lanes. Engines move with the block.
@@ -241,7 +253,7 @@ public:
   // anywhere else it splices in like a cross-lane drop. The clone gets a
   // fresh id and its own engines, loaded cache-first from the source's
   // in-memory model bytes (no network). Returns the new id, "" on failure.
-  std::string duplicateChainBlock(const std::string& sourceBlockId, const juce::String& side,
+  std::string duplicateChainBlock(std::string sourceBlockId, juce::String side,
                                   int index);
   // In-app block clipboard (Copy on a tone tile / Paste on an insert slot).
   // Copy stores a self-contained snapshot (the serializeBlockSettings tree +
@@ -249,7 +261,7 @@ public:
   // working after the source block is gone: preset switches, undo, deleting
   // the copied block. Not undoable; bumps the revision so `canPasteBlock`
   // (getChainState) reaches the UI. Returns false for stale/insert ids.
-  bool copyChainBlock(const std::string& blockId);
+  bool copyChainBlock(std::string blockId);
   // Rebuild a block from the clipboard snapshot into `side` at `index` (same
   // landing rules as duplicateChainBlock: an insert slot there is consumed,
   // anywhere else splices in). The paste gets a fresh id and loads its model
@@ -737,7 +749,7 @@ private:
       term while the dry share of the user's mix holds, right for engine
       swaps, whose dry input was never audible (at 100% mix the bypass fade
       would blast the un-processed signal, e.g. a raw amp head with no cab).
-      Only removal may fade a native effect. A late model job can refer to
+      Only removal may fade a native or hosted effect. A late model job can refer to
       an id that now belongs to a different block after a restore.
       Returns immediately when the block isn't audibly processing or no
       audio callbacks are running (the change is inaudible then anyway).
@@ -936,7 +948,7 @@ private:
   // on a block (identity, tone refs, gains, mix, EQ): the single source of
   // truth shared by plugin state persistence and undo/redo snapshots. Model
   // bytes are only included when `includeModelData` is set (project files).
-  static juce::ValueTree serializeBlockSettings(const ChainBlock& block);
+  static juce::ValueTree serializeBlockSettings(const ChainBlock& block, bool history = false);
   void applyBlockSettings(ChainBlock& block, const juce::ValueTree& blockState);
   // Set a block's tone identity in one place: raw JSON, parsed var, and the
   // slim UI summary (see makeToneSummary) always stay in sync.
@@ -1097,6 +1109,16 @@ private:
   // per-lane logic (find, meters, serialization, reconciliation) is written
   // once.
   std::array<Lane, kNumLanes> lanes;
+  // Keep the last reference on the message thread. No foreign window or
+  // processor is destroyed on a loader thread or inside a chain edit.
+  std::vector<HostedPlugin::Ptr> livePlugins;
+  // Message thread only. A vendor may pump messages while resetting or loading.
+  bool servicingPlugins = false;
+  bool repeatPluginService = false;
+  bool capturePluginStates();
+  bool attachPlugin(const std::string&, const HostedPlugin::Ptr& expected, HostedPlugin::Ptr instance);
+  void serviceHostedPlugins();
+  bool rtParkPlugins = false;
   Lane& lane(ChainSide side) { return lanes[static_cast<size_t>(laneIndex(side))]; }
   const Lane& lane(ChainSide side) const { return lanes[static_cast<size_t>(laneIndex(side))]; }
 

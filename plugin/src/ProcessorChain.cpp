@@ -421,6 +421,47 @@ std::string TONE3000Processor::addEffect(ChainEffect effect, const std::string& 
   return id;
 }
 
+std::string TONE3000Processor::addPlugin(HostedPlugin::Ptr plugin, const std::string& targetInsertId) {
+  if (!supportsHostedPlugins() || !plugin || !plugin->ready()) return {};
+  if (std::find(livePlugins.begin(), livePlugins.end(), plugin) != livePlugins.end()) return {};
+
+  // An open browser may outlive its insert (undo, preset switch, mono).
+  // Check before allocating or requesting a fade, then again at the splice.
+  const auto canInsert = [&] {
+    if (targetInsertId.empty())
+      return true;
+    for (const auto side : kChainSides) {
+      const auto& blocks = lane(side);
+      const int slot = slotIndexIn(blocks, targetInsertId);
+      if (slot >= 0)
+        return laneLive(side) && isInsertBlock(blocks[static_cast<size_t>(slot)]);
+    }
+    return false;
+  };
+  {
+    juce::ScopedLock lock(chainMutex);
+    if (!canInsert())
+      return {};
+  }
+
+  const auto id = juce::Uuid().toString().toStdString();
+  auto block = std::make_unique<ChainBlock>(id, ChainBlockType::VST3);
+  block->plugin = plugin;
+  block->loaded = true;
+  block->normalizeEnabled = false;
+  ChainEditFade fade(*this);
+  juce::ScopedLock lock(chainMutex);
+  if (!canInsert())
+    return {};
+  prepareBlockForChainRate(*block);
+  livePlugins.push_back(std::move(plugin));
+  pushChainHistory();
+  placeToneBlock(std::move(block), targetInsertId);
+  refreshEffectTailLength();
+  bumpChainRevision();
+  return id;
+}
+
 std::string TONE3000Processor::loadTone(const juce::String& toneJsonString,
                                         const std::string& targetInsertId) {
   juce::ScopedLock lock(chainMutex);
@@ -462,8 +503,9 @@ std::string TONE3000Processor::landToneBlock(std::unique_ptr<ChainBlock> block,
   return newId;
 }
 
-std::string TONE3000Processor::duplicateChainBlock(const std::string& sourceBlockId,
-                                                   const juce::String& side, int index) {
+std::string TONE3000Processor::duplicateChainBlock(std::string sourceBlockId,
+                                                  juce::String side, int index) {
+  if (!capturePluginStates()) return {};
   // Structural like reorder/move (a whole new block splices into the running
   // chain), so mute-splice instead of relying on one block's wet fade.
   ChainEditFade editFade(*this);
@@ -506,7 +548,8 @@ std::string TONE3000Processor::duplicateChainBlock(const std::string& sourceBloc
   return newId;
 }
 
-bool TONE3000Processor::copyChainBlock(const std::string& blockId) {
+bool TONE3000Processor::copyChainBlock(std::string blockId) {
+  if (!capturePluginStates()) return false;
   juce::ScopedLock lock(chainMutex);
 
   const ChainBlock* source = findBlockById(blockId);
@@ -838,7 +881,8 @@ bool TONE3000Processor::switchModel(const std::string& blockId, int modelId,
   return true;
 }
 
-bool TONE3000Processor::removeChainBlock(const std::string& blockId) {
+bool TONE3000Processor::removeChainBlock(std::string blockId) {
+  capturePluginStates();
   // Removal is bypass, so glide the block's wet mix to bypass first; then
   // detaching it is inaudible. Bounded wait (~one fade; skipped when audio
   // is stopped), on the message thread, imperceptible for a click gesture.
@@ -876,6 +920,7 @@ bool TONE3000Processor::removeChainBlock(const std::string& blockId) {
     DBG("Failed to remove chain block: " << blockId << " (not found)");
     return false;
   }
+  if (removed->plugin) triggerAsyncUpdate();
 
   DBG("Removed chain block: " << blockId);
   return true;
@@ -1237,6 +1282,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     bool isInsert = false;
     ChainEffect effect = ChainEffect::none;
     EffectParams effectParams;
+    bool plugin = false;
+    juce::String pluginName, pluginFormat;
     juce::var toneSummary;
     int toneId = 0;
     int activeModelId = 0;
@@ -1318,6 +1365,11 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         }
         row.effect = chainEffect(block->type);
         row.effectParams = block->effectParams;
+        if (block->plugin) {
+          row.plugin = true;
+          row.pluginName = block->plugin->title();
+          row.pluginFormat = block->plugin->formatName();
+        }
         row.toneSummary = block->toneSummary;
         row.toneId = block->toneId;
         row.activeModelId = block->activeModelId;
@@ -1398,6 +1450,10 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
       if (row.effect != ChainEffect::none) {
         item->setProperty("kind", "effect");
         item->setProperty("effect", effectToString(row.effect));
+      } else if (row.plugin) {
+        item->setProperty("kind", "vst3");
+        item->setProperty("pluginName", row.pluginName);
+        item->setProperty("pluginFormat", row.pluginFormat);
       } else {
         item->setProperty("kind", "tone");
 
@@ -1843,8 +1899,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     refreshEffectTailLength();
   } else if (param == "enabled") {
     block->enabled = value > 0.5;
-    if (block->effect)
-      refreshEffectTailLength();
+    if (block->effect || block->plugin) refreshEffectTailLength();
   } else if (param == "normalize") {
     block->normalizeEnabled = value > 0.5;
   } else if (param == "inputGain") {

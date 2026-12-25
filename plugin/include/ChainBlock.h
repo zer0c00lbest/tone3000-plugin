@@ -12,6 +12,7 @@
 #include "BlockSpectrum.h"
 #include "ChainEffect.h"
 #include "ChainOversampler.h"
+#include "HostedPlugin.h"
 #include "TimeEffects.h"
 #include "IrTail.h"
 #include "NamEngine.h"
@@ -19,7 +20,7 @@
 // Only the string keys are persisted. Give each effect a distinct live
 // type so preset staging never reuses a different engine at the same ID.
 enum class ChainBlockType { NAM, IR, INSERT, DELAY, ECHO, REVERB, CHORUS, FLANGER, PHASER,
-                            TREMOLO, ROTARY, OCTAVER, HARMONIZER, WHAMMY, ENVELOPE };
+                            TREMOLO, ROTARY, OCTAVER, HARMONIZER, WHAMMY, ENVELOPE, VST3 };
 
 inline constexpr ChainBlockType effectBlockType(ChainEffect kind) {
   switch (kind) {
@@ -53,14 +54,19 @@ inline bool isModel(ChainBlockType type) {
 }
 
 inline juce::String chainBlockTypeToString(ChainBlockType type) {
-  if (type == ChainBlockType::NAM) return "nam";
-  if (type == ChainBlockType::IR) return "ir";
-  if (type == ChainBlockType::INSERT) return "insert";
-  return effectToString(chainEffect(type));
+  switch (type) {
+    case ChainBlockType::NAM: return "nam";
+    case ChainBlockType::INSERT: return "insert";
+    case ChainBlockType::VST3: return "vst3";
+    case ChainBlockType::IR: break;
+    default: return effectToString(chainEffect(type));
+  }
+  return "ir";
 }
 
 inline ChainBlockType chainBlockTypeFromString(const juce::String& s) {
   if (s == "nam") return ChainBlockType::NAM;
+  if (s == "vst3") return ChainBlockType::VST3;
   if (s == "insert") return ChainBlockType::INSERT;
   const auto effect = effectFromString(s);
   return effect == ChainEffect::none ? ChainBlockType::IR : effectBlockType(effect);
@@ -177,6 +183,7 @@ inline void processConvolverInChunks(juce::dsp::Convolution& convolver,
 struct ChainBlock {
   std::string id;  // Chain block UUID
   ChainBlockType type;
+  HostedPlugin::Ptr plugin;
 
   // Per-instance DSP. Only built-in effects own a delay line. Settings travel
   // with the block, while queued audio never enters the clipboard or a preset.

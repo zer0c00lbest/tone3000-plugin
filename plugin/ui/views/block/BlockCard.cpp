@@ -1,6 +1,7 @@
 #include "BlockCard.h"
 
 #include "widgets/Accessible.h"
+#include "widgets/PluginPicker.h"
 
 #include <algorithm>
 
@@ -227,7 +228,7 @@ BlockCard::BlockCard(Services& services, const ChainItem& block, bool namDownstr
   buildHeader();
   buildBody();
 
-  if (!block_.isEffect()) {
+  if (!block_.isEffect() && !block_.isPlugin()) {
     calibrateInput_.onChange = [this] { syncHeader(); };
     spreadEnabled_.onChange = [this] { syncFromBlock(); };
     services_.session.addListener(this);
@@ -245,7 +246,7 @@ BlockCard::BlockCard(Services& services, const ChainItem& block, bool namDownstr
 
   // Expand: orphan nothing yet, fetch the latest tone in the background
   // (metadata re-sync + info pre-warm).
-  if (!block_.isEffect()) {
+  if (!block_.isEffect() && !block_.isPlugin()) {
     if (inCatalog() && authenticated()) fetchInfo(/*background=*/true);
     fetchModels();
   }
@@ -254,7 +255,7 @@ BlockCard::BlockCard(Services& services, const ChainItem& block, bool namDownstr
 }
 
 BlockCard::~BlockCard() {
-  if (block_.isEffect()) return;
+  if (block_.isEffect() || block_.isPlugin()) return;
   services_.identity.removeListener(this);
   services_.prefs.removeListener(this);
   services_.session.removeListener(this);
@@ -312,12 +313,15 @@ void BlockCard::buildHeader() {
 
   info_.onClick = [this] { setShowInfo(!showInfo_); };
   addChildComponent(info_);
+  popOut_.setComponentID("togglePluginWindow");
+  popOut_.onClick = [this] { togglePluginWindow(); };
+  addChildComponent(popOut_);
   share_.onClick = [this] { share(); };
   addChildComponent(share_);
   swap_.onClick = [this] {
     if (onSwap) onSwap();
   };
-  if (!block_.isEffect()) addAndMakeVisible(swap_);
+  if (!block_.isEffect() && !block_.isPlugin()) addAndMakeVisible(swap_);
   remove_.onClick = [this] { services_.chain.removeBlock(block_.blockId); };
   addAndMakeVisible(remove_);
 }
@@ -339,6 +343,9 @@ void BlockCard::buildBody() {
   body_.addAndMakeVisible(imageFrame_);
   if (block_.isEffect()) {
     buildEffectControls();
+    return;
+  } else if (block_.isPlugin()) {
+    buildPluginControls();
     return;
   }
 
@@ -404,16 +411,98 @@ void BlockCard::syncEffectControls() {
   image_.setEffect(block_);
 }
 
+void BlockCard::buildPluginControls() {
+  editor_ = std::make_unique<PillButton>("Open editor", PillButton::Style::outline);
+  editor_->setComponentID("openPluginEditor");
+  editor_->setHelpText("Open the plug-in's own window. Closing the window keeps the effect running.");
+  editor_->onClick = [this] {
+    if (pluginPlace() == PluginView::Place::window) {
+      togglePluginWindow();
+      return;
+    }
+    const juce::Component::SafePointer<BlockCard> self(this);
+    if (!services_.backend.showPlugin(blockId()) && self) services_.toast.show("Could not open the editor.");
+  };
+  body_.addChildComponent(*editor_);
+  if (services_.backend.supportsHostedPlugins()) {
+    reconnect_ = std::make_unique<PluginPicker>(services_.backend, "Reconnect");
+    reconnect_->onPick = [this](const juce::File& file) {
+      // Vendor setup can pump the message loop and dismiss this card.
+      const juce::Component::SafePointer<BlockCard> self(this);
+      const auto id = blockId();
+      juce::String error;
+      const bool connected = services_.backend.reconnectPlugin(id, file, error);
+      if (!self || blockId() != id) return;
+      if (!connected)
+        services_.toast.show(error.isEmpty() ? "Could not reconnect the plug-in." : error);
+      else if (!pluginView_)
+        services_.backend.showPlugin(id);  // a card with a view docks the editor itself
+    };
+    body_.addChildComponent(*reconnect_);
+  }
+  // Last in the body: nothing in the card draws over the vendor's window.
+  pluginView_ = services_.backend.createPluginView(block_.blockId);
+  if (pluginView_) {
+    pluginView_->onChanged = [this] {
+      syncPluginControls();
+      setBodyView();
+    };
+    body_.addChildComponent(*pluginView_);
+  }
+}
+
+void BlockCard::syncPluginControls() {
+  const auto place = pluginPlace();
+  const bool windowed = place == PluginView::Place::window;
+  if (editor_) {
+    editor_->setLabel(!block_.loaded ? (block_.modelLoading ? "Loading..." : "Desktop app only")
+                      : windowed     ? "Show in card"
+                                     : "Open editor");
+    editor_->setHelpText(windowed ? help::text(help::Key::pluginDockInline)
+                                  : "Open the plug-in's own window. Closing the window keeps the effect running.");
+    editor_->setEnabled(block_.loaded);
+  }
+  popOut_.setVisible(pluginView_ != nullptr && block_.loaded && place != PluginView::Place::none);
+  popOut_.setOpen(windowed);
+  popOut_.setHelpText(help::text(windowed ? help::Key::pluginDockInline : help::Key::pluginPopOut));
+  image_.setPlugin(block_);
+}
+
+PluginView::Place BlockCard::pluginPlace() const {
+  return pluginView_ ? pluginView_->place() : PluginView::Place::none;
+}
+
+bool BlockCard::showsPluginView() const {
+  return body() == Body::tone && block_.loaded && pluginPlace() == PluginView::Place::inside;
+}
+
+void BlockCard::togglePluginWindow() {
+  if (!pluginView_) return;
+  // Vendor code can pump messages and close this card.
+  const juce::Component::SafePointer<BlockCard> self(this);
+  const bool open = pluginPlace() != PluginView::Place::window;
+  if (open)
+    pluginView_->popOut();
+  else
+    pluginView_->bringBack();
+  if (self == nullptr) return;
+  if (open && pluginPlace() != PluginView::Place::window) services_.toast.show("Could not open the editor.");
+  syncPluginControls();
+  setBodyView();
+
+}
+
 // Sync from native
 void BlockCard::setBlock(const ChainItem& raw, bool namDownstream) {
   // An identity notification may precede the chain notification. Leave a
   // change of block kind to BlockDetail, which replaces the whole card.
-  if (raw.effect != effect()) return;
+  if (raw.effect != effect() || raw.isPlugin() != isPlugin()) return;
 
   // A local file wears the TONE3000 tone it matches, so finding that tone
   // (or losing it at sign-out) is a tone change like any swap.
-  const ChainItem block = services_.identity.shown(raw);
-  const bool toneChanged = !block.isEffect() &&
+  const ChainItem block =
+      (raw.isEffect() || raw.isPlugin()) ? raw : services_.identity.shown(raw);
+  const bool toneChanged = !block.isEffect() && !block.isPlugin() &&
                            (block.tone.id != block_.tone.id || block.tone.local != block_.tone.local);
   block_ = block;
   namDownstream_ = namDownstream;
@@ -464,6 +553,10 @@ void BlockCard::syncFromBlock() {
   if (block_.isEffect()) {
     syncEffectControls();
     syncHeader();
+    return;
+  } else if (block_.isPlugin()) {
+    syncPluginControls();
+    setBodyView();
     return;
   }
 
@@ -710,6 +803,13 @@ void BlockCard::setBodyView() {
     advanced_->setVisible(view == Body::tone);
     for (auto& slot : effectSlots_)
       slot->setVisible(view == Body::tone && slot->advanced() == advanced_->isOpen());
+  } else if (block_.isPlugin()) {
+    const bool missing = reconnect_ && block_.loadFailed;
+    const bool inside = showsPluginView();
+    if (pluginView_) pluginView_->setVisible(inside);
+    imageFrame_.setVisible(view != Body::eq && !inside);
+    if (editor_) editor_->setVisible(view == Body::tone && !missing && !inside);
+    if (reconnect_) reconnect_->setVisible(view == Body::tone && missing);
   } else {
     selectWrap_.setVisible(view == Body::tone);
     normalizeWrap_.setVisible(showsNormalize());
@@ -736,7 +836,8 @@ void BlockCard::resized() {
   layoutHeader(inner.removeFromTop(kHeaderHeight));
 
   // The 275px body's last 2px hide under the card's bottom border.
-  const auto bodyArea = body() == Body::info ? inner : inner.withHeight(kBodyHeight);
+  // A docked editor can make the card taller than the design body.
+  const auto bodyArea = body() == Body::info ? inner : inner.withHeight(std::max(kBodyHeight, inner.getHeight()));
   body_.setBounds(bodyArea);
   const auto local = body_.getLocalBounds();
   if (eqEditor_) eqEditor_->setBounds(local);
@@ -765,7 +866,7 @@ void BlockCard::layoutHeader(juce::Rectangle<int> header) {
   // Right cluster, laid right to left; EQ stays rightmost in its pill so
   // opening grows left only.
   int right = row.getRight();
-  for (auto* b : std::initializer_list<juce::Component*>{&remove_, &swap_, &share_, &info_}) {
+  for (auto* b : std::initializer_list<juce::Component*>{&remove_, &swap_, &share_, &info_, &popOut_}) {
     if (!b->isVisible()) continue;
     centreAt(*b, right - b->getWidth());
     right -= b->getWidth() + kHeaderGap;
@@ -830,31 +931,39 @@ void BlockCard::layoutToneBody(juce::Rectangle<int> body) {
   // Centre column: artwork with either effect controls or model details.
   const int centreX = x + knobW + kBodyGap;
   const int centreW = mixX - kBodyGap - centreX;
-  if (block_.isEffect()) {
+  if (block_.isEffect() || block_.isPlugin()) {
     if (showEq_) return;
+    if (block_.isPlugin() && pluginView_)
+      pluginView_->setBounds(centreX, content.getY(), centreW, content.getHeight());
     const int cy = content.getCentreY();
     imageFrame_.setBounds(centreX, cy - kImageSize / 2, kImageSize, kImageSize);
     image_.setBounds(imageFrame_.getLocalBounds());
     const int left = imageFrame_.getRight() + kBodyGap;
-    int count = 0, lift = 0;
-    for (const auto& slot : effectSlots_) {
-      if (!slot->isVisible()) continue;
-      ++count;
-      // Leave room for Sync's dropdown below the row, even with hints hidden.
-      if (slot->isSync()) lift = theme::kKnobLabelGap;
-    }
-    const int rows = count > 3 ? 2 : 1;
-    const int columns = (count + rows - 1) / rows;
-    const int height = Knob::heightFor(theme::kKnobSizePrimary);
-    const int pitch = height + kBodyGap;
-    const int top = cy - (height + (rows - 1) * pitch) / 2 - lift;
-    int i = 0;
-    for (auto& slot : effectSlots_) {
-      if (!slot->isVisible()) continue;
-      const int row = i / columns;
-      const int width = (centreX + centreW - left) / std::min(columns, count - row * columns);
-      slot->setBounds(left + (i % columns) * width, top + row * pitch, width, height);
-      ++i;
+    if (block_.isEffect()) {
+      int count = 0, lift = 0;
+      for (const auto& slot : effectSlots_) {
+        if (!slot->isVisible()) continue;
+        ++count;
+        // Leave room for Sync's dropdown below the row, even with hints hidden.
+        if (slot->isSync()) lift = theme::kKnobLabelGap;
+      }
+      const int rows = count > 3 ? 2 : 1;
+      const int columns = (count + rows - 1) / rows;
+      const int height = Knob::heightFor(theme::kKnobSizePrimary);
+      const int pitch = height + kBodyGap;
+      const int top = cy - (height + (rows - 1) * pitch) / 2 - lift;
+      int i = 0;
+      for (auto& slot : effectSlots_) {
+        if (!slot->isVisible()) continue;
+        const int row = i / columns;
+        const int width = (centreX + centreW - left) / std::min(columns, count - row * columns);
+        slot->setBounds(left + (i % columns) * width, top + row * pitch, width, height);
+        ++i;
+      }
+    } else {
+      const int buttonX = (left + centreX + centreW) / 2;
+      if (editor_) editor_->setCentrePosition(buttonX, cy);
+      if (reconnect_) reconnect_->setCentrePosition(buttonX, cy);
     }
     return;
   }

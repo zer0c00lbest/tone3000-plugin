@@ -43,8 +43,10 @@ inline juce::String blockType(const juce::ValueTree& block) {
   const auto type = block.getProperty("type").toString();
   if (type == "insert") {
     const auto effect = block.getProperty("effectType").toString();
-    if (effectFromString(effect) != ChainEffect::none)
-      return effect;
+    // Keep the original internal slot type for history and the clipboard.
+    if (effect == "plugin" && block.hasProperty("pluginFormat")) return "vst3";
+    if (effect == "vst3") return "vst3";
+    if (effectFromString(effect) != ChainEffect::none) return effect;
   }
   return type;
 }

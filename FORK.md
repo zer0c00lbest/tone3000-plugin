@@ -1,0 +1,45 @@
+# Effects-slots fork
+
+This is a personal fork of [tone-3000/tone3000-plugin](https://github.com/tone-3000/tone3000-plugin) at
+`feat/effects-slots`: [zer0c00lbest/tone3000-plugin](https://github.com/zer0c00lbest/tone3000-plugin/tree/feat/effects-slots).
+It starts from upstream `39e0060` and combines two upstream contributions by
+[@Majkey25](https://github.com/Majkey25):
+
+- [PR #402](https://github.com/tone-3000/tone3000-plugin/pull/402) — twelve built-in
+  effect blocks: Delay, Tape Echo, Reverb, Chorus, Flanger, Phaser, Tremolo, Rotary,
+  Octaver, Harmonizer, Pitch Pedal and Envelope Filter.
+- [PR #409](https://github.com/tone-3000/tone3000-plugin/pull/409) — host installed
+  plug-ins in slots in the desktop standalone (VST3 and LV2 on Windows; VST3, LV2 and
+  Audio Unit v2 on macOS; VST3, LV2 and optional LADSPA on Linux).
+
+## Add an effect
+
+1. Open **Plugin Settings → Display**. Enable **Show Effects** for the built-ins and/or
+   **Show Plug-ins** for installed third-party effects.
+2. Click an empty **+** in the chain. In **Select tone**, choose **Effects** (built-ins)
+   or **Plug-ins** (installed plug-ins).
+3. Drag the block before or after an amp. The block's existing six-band **EQ**, In, Mix
+   and Out controls work around either kind of effect.
+
+There is no separate built-in EQ block. Use the per-block six-band EQ on any block, or
+host an EQ VST3/LV2/Audio Unit effect through **Plug-ins**. Built-in effects work offline.
+Hosted plug-ins must be installed locally; a preset that names a missing or unapproved
+plug-in keeps the slot offline and passes audio through until you reconnect it.
+
+Older TONE3000 builds open an effect or plug-in slot as an empty insert. Resaving there
+drops that slot's effect settings. Keep a copy of your preset before opening it in an
+older build. Third-party plug-ins run in-process in the desktop standalone only.
+
+More detail: [built-in effects](plugin/docs/chain-effects.md) and
+[hosted plug-ins](plugin/docs/hosted-plugins.md).
+
+## Windows build and checks
+
+```powershell
+cmake -B build -S . -DBUILD_AAX=OFF -DBUILD_LV2=OFF -DBUILD_CLAP=OFF -DT3K_BUILD_UI_TESTBED=ON
+cmake --build build --config Release --target DspTests UiTestbed TONE3000_Standalone TONE3000_VST3 --parallel
+```
+
+At the merge commit this produced the Standalone app and VST3 bundle, with all 475
+DspTests passed (60 suites) and all 323 native UI self-test groups passing (3,390
+assertions, 0 failures) on Windows x64 Release.
