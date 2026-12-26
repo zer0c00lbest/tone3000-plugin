@@ -49,7 +49,7 @@ TEST(EffectLibraryTest, EveryMenuEntryHasAUniqueKeyAndBoundedControls) {
     EXPECT_GE(basic, 1);
     EXPECT_LE(basic, 3);
     EXPECT_GE(advanced, 1);
-    EXPECT_LE(advanced, 6);
+    EXPECT_LE(advanced, 7);
   }
   EXPECT_EQ(ids.size(), allEffects.size());
 }

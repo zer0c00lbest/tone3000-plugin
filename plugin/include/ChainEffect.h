@@ -65,6 +65,8 @@ inline constexpr C tempo{"fxTempo", "Tempo", "BPM", &EffectParams::fxTempo, 40, 
                          "Tempo for Sync when Host is off or no tempo is available."};
 inline constexpr C stereo{"fxStereo", "Phase", "deg", &EffectParams::fxStereo, 0, 180, 0, 0, false, true,
                           "Offset the right channel's modulation. Mono uses the left phase."};
+inline constexpr C width{"fxWidth", "Width", "%", &EffectParams::fxWidth, 0, 1, 1, 0, false, true,
+                         "Stereo width of the wet signal. 0% is mono, 100% is unchanged."};
 inline constexpr C lowCut{"fxLowCut", "Low cut", "Hz", &EffectParams::fxLowCut, 0, 2000, 0, 0, false, true,
                           "Reduce bass in the wet signal. Zero leaves the low end intact."};
 constexpr C highCut(float hz = 20000) {
@@ -90,13 +92,13 @@ inline constexpr C window{"fxWindow", "Window", "ms", &EffectParams::fxWindow, 2
                           "Short windows respond faster. Try longer windows for low notes."};
 
 inline constexpr C delay[]{
-    time, feedback(0.35f, false), sync, host, tempo, lowCut, highCut(),
+    time, feedback(0.35f, false), sync, host, tempo, lowCut, highCut(), width,
     {"fxPingPong", "Bounce", "%", &EffectParams::fxPingPong, 0, 1, 0, 0, false, true,
      "Pan centred repeats left, then pass them between sides. Requires a stereo path."},
     {"fxDuck", "Duck", "%", &EffectParams::fxDuck, 0, 1, 0, 0, false, true,
      "Lower the repeats while you play and bring them back in the gaps."}};
 inline constexpr C echo[]{
-    time, feedback(0.35f, false), sync, host, tempo, lowCut, highCut(6500),
+    time, feedback(0.35f, false), sync, host, tempo, lowCut, highCut(6500), width,
     {"fxDrive", "Drive", "%", &EffectParams::fxDrive, 0, 1, 0.3f, 0, false, true,
      "Soften peaks with tape-style saturation."},
     {"fxFlutter", "Flutter", "%", &EffectParams::fxFlutter, 0, 1, 0.18f, 0, false, true,
@@ -110,28 +112,27 @@ inline constexpr C reverb[]{
      "Lower values darken the tail more quickly."},
     {"fxPredelay", "Pre-delay", "ms", &EffectParams::fxPredelay, 0, 200, 16, 0, false, true,
      "Leave space for the attack before the first reflections."},
-    {"fxWidth", "Width", "%", &EffectParams::fxWidth, 0, 1, 1, 0, false, true,
-     "Adjust stereo separation in the room return."},
+    width,
     {"fxLowCut", "Low cut", "Hz", &EffectParams::fxLowCut, 20, 1500, 120, 0, true, true,
      "Reduce bass going into the reverberation."}};
 inline constexpr C chorus[]{
     rate(0.7f), depth(0.45f), feedback(0.1f, true),
     {"fxCentre", "Delay", "ms", &EffectParams::fxCentre, 8, 30, 17, 0, false, true,
-     "Centre time of the modulated copy."}, stereo, lowCut, highCut()};
+     "Centre time of the modulated copy."}, stereo, width, lowCut, highCut()};
 inline constexpr C flanger[]{
     rate(0.25f), depth(0.5f), feedback(0.25f, true),
     {"fxCentre", "Delay", "ms", &EffectParams::fxCentre, 0.5f, 10, 3, 0, true, true,
-     "Move the sweep. Short times move the notches up in frequency."}, stereo, lowCut, highCut()};
+     "Move the sweep. Short times move the notches up in frequency."}, stereo, width, lowCut, highCut()};
 inline constexpr C phaser[]{
     rate(0.35f, 10), depth(0.7f), feedback(0.25f, true),
     {"fxCentre", "Centre", "Hz", &EffectParams::fxCentre, 150, 4000, 900, 0, true, true,
-     "Set the centre frequency of the sweep."}, stereo,
+     "Set the centre frequency of the sweep."}, stereo, width,
     {"fxStages", "Stages", "", &EffectParams::fxStages, 2, 8, 4, 2, false, true,
      "More all-pass stages produce more notches when mixed with dry audio."}};
 inline constexpr C tremolo[]{
     rate(4, 15), depth(0.65f),
     {"fxShape", "Shape", "%", &EffectParams::fxShape, 0, 1, 0, 0, false, true,
-     "Move from a smooth pulse toward a square wave."}, stereo};
+     "Move from a smooth pulse toward a square wave."}, stereo, width};
 inline constexpr C rotary[]{
     {"fxRate", "Speed", "Hz", &EffectParams::fxRate, 0.1f, 9, 1.2f, 0, true, false,
      "Rotation speed of the horn."}, depth(0.7f),
@@ -140,6 +141,7 @@ inline constexpr C rotary[]{
     {"fxCrossover", "Split", "Hz", &EffectParams::fxCrossover, 300, 1500, 800, 0, true, true,
      "Frequency that divides the drum and horn."},
     {"fxStereo", "Phase", "deg", &EffectParams::fxStereo, 0, 180, 90, 0, false, true, stereo.hint},
+    width,
     {"fxRamp", "Ramp", "s", &EffectParams::fxRamp, 0.1f, 5, 1.5f, 0, true, true,
      "Time to accelerate or slow down after a speed change."}};
 inline constexpr C octaver[]{

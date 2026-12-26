@@ -206,7 +206,7 @@ modulation, pitch and envelope tracking. **EQ** is the full six-band graphic
 equalizer block, with **Sliders** and **Curve** views and a bypass power button.
 It replaces the old per-block EQ controls: NAM, IR,
 other effect and plug-in blocks no longer carry a per-block EQ. All work
-offline. Hiding the menu keeps your existing blocks audible and editable.
+offline. Stereo effects also have a **Width** control to narrow their wet stereo field toward mono. Hiding the menu keeps your existing blocks audible and editable.
 
 
 ### Use an installed effect in the desktop app
@@ -315,18 +315,20 @@ flowchart LR
   against a phase vocoder, candidates, chords, the two-octave range,
   listening results) is recorded in
   [`plugin/docs/pitch-shift.md`](plugin/docs/pitch-shift.md).
-- **Mono mode**: only the Left chain runs, and it is a wide stereo image by
-  default. Both NAM voices run, so built-in stereo effects (ping-pong Delay,
-  stereo Reverb, modulation phase, …) keep their two-channel image through the
-  amps; post-chain Spread adds its ADT double to the mid and preserves that
-  side rather than flattening it. With Spread placed Pre, the instrument is
-  doubled ahead of the chain and each side plays the amp on its own voice; see
+- **Mono mode**: only the Left chain runs, with the default **wide mono** engine:
+  both NAM voices run, so built-in stereo effects (ping-pong Delay, stereo
+  Reverb, modulation phase, …) keep their two-channel image through the amps.
+  Spread keeps its normal power switch: on, it adds its ADT double to the mid
+  and preserves that side rather than flattening it (the standalone defaults
+  it on); off, the stereo effects survive without the extra doubling. With
+  Spread placed Pre, the instrument is doubled ahead of the chain and each
+  side plays the amp on its own voice; see
   [`plugin/docs/stereo-image.md`](plugin/docs/stereo-image.md) for the design.
-  **Plugin Settings → Audio processing → Real Mono** switches this off: Mono
-  then runs one NAM voice and ignores Spread; any stereo width then comes only
-  from a stereo effect or stereo IR after the last amp. On a rig that can't
-  reproduce stereo, Spread stays idle and greyed out, while stereo chains keep
-  running and are summed to mono.
+  **Plugin Settings → Audio processing → Real Mono** switches the wide engine
+  off: Mono then runs one NAM voice and ignores Spread; any stereo width then
+  comes only from a stereo effect or stereo IR after the last amp. On a rig
+  that can't reproduce stereo, Spread stays idle and greyed out, while stereo
+  chains keep running and are summed to mono.
 - **Stereo mode**: channel 0 feeds the Left chain and channel 1 the Right
   chain independently. The Balance trim scales each chain (12 dB opposing)
   before the pan knobs place them with a constant-power law, so a balance

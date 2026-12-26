@@ -291,7 +291,13 @@ Faceplate::Faceplate(Services& services)
   balance_.setExplicitFocusOrder(2);
   output_.setExplicitFocusOrder(3);
 
-  for (auto* p : {&spreadEnabled_, &gateEnabled_, &pitchEnabled_}) p->onChange = [this] { syncFlags(); };
+  spreadEnabled_.onChange = [this] {
+    // Let the standalone's wide-mono default remember an explicit Spread off/on.
+    if (services_.prefs.isPersistent())
+      services_.prefs.setBool(UiPrefs::kMonoSpreadOn, spreadEnabled_.boolValue());
+    syncFlags();
+  };
+  for (auto* p : {&gateEnabled_, &pitchEnabled_}) p->onChange = [this] { syncFlags(); };
   services_.prefs.addListener(this);
   services_.chain.addListener(this);
   services_.autoBalance.addListener(this);
@@ -358,7 +364,6 @@ void Faceplate::syncFlags() {
   inputMode_->setState(chain.inputMode, stereoChains && chain.branch.has_value(), stereoChains);
 
   spread_.setVisible(!stereoChains);
-  spread_.setForcedOn(chain.monoAutoStereo && !stereoChains && stereoOutput && !dualMono && !chain.realMono);
   align_.setVisible(stereoChains);
   align_.setMerged(stereoChains && chain.merge.has_value());
   // The dimmed group's hint names the reason (mono rig, or dual mono).

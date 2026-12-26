@@ -70,7 +70,19 @@ public:
         updates(t, prefs, b.pluginVersion(), updateNotice) {
     // Wide mono is a machine-wide preference; apply it when the editor
     // attaches so Mono follows the Real Mono setting in Plugin Settings.
-    b.setMonoAutoStereo(!p.getBool(UiPrefs::kRealMono, false));
+    const bool realMono = p.getBool(UiPrefs::kRealMono, false);
+    b.setMonoAutoStereo(!realMono);
+    // The standalone's wide-mono default keeps Spread on, now that its power
+    // switch is a normal control. Faceplate mirrors the switch into
+    // kMonoSpreadOn so turning it off survives restarts; memory-only testbed
+    // preferences and DAW hosts keep whatever their saved state says.
+    if (!realMono && p.isPersistent() && static_cast<bool>(b.getChainState(-1)["standalone"])) {
+      if (auto* spread = b.parameter("spreadEnabled")) {
+        const bool wantOn = p.getBool(UiPrefs::kMonoSpreadOn, true);
+        if ((spread->getValue() >= 0.5f) != wantOn)
+          spread->setValueNotifyingHost(wantOn ? 1.0f : 0.0f);
+      }
+    }
   }
 
   Backend& backend;

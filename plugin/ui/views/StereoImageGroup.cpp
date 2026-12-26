@@ -165,28 +165,18 @@ void StereoImageGroup::autoMeasureChanged() {
   if (auto_ != nullptr) auto_->setOn(services_.autoAlign.listening());
 }
 
-void StereoImageGroup::setForcedOn(bool on) {
-  if (forcedOn_ == on) return;
-  forcedOn_ = on;
-  syncEnabled();
-}
-
 void StereoImageGroup::syncEnabled() {
-  const bool on = enabled_.boolValue() || forcedOn_;
+  const bool on = enabled_.boolValue();
   power_.setOn(on);
   advert_->setToggleState(on, juce::dontSendNotification);
-  const bool showPower = on && !forcedOn_;
-  if (offset_.isVisible() == on && advert_->isVisible() == !on && power_.isVisible() == showPower) return;
+  if (offset_.isVisible() == on && advert_->isVisible() == !on) return;
   const bool retainFocus = hasKeyboardFocus(true);
   // Focus the replacement before hiding the old face, so the host never
   // sees an interval with no plugin control focused.
   if (on) {
     offset_.setVisible(true);
-    power_.setVisible(showPower);
-    if (retainFocus) {
-      if (showPower) power_.grabKeyboardFocus();
-      else offset_.grabKeyboardFocus();
-    }
+    power_.setVisible(true);
+    if (retainFocus) power_.grabKeyboardFocus();
     advert_->setVisible(false);
   } else {
     advert_->setVisible(true);
@@ -212,7 +202,7 @@ void StereoImageGroup::toggleDeck() {
   // state it flush-rights to the group. Spread's panel is wider by its PRE
   // button and grows to the left, so both features' panels end at the same
   // edge.
-  if (enabled_.boolValue() || forcedOn_)
+  if (enabled_.boolValue())
     deck_.open(offset_, Popover::Align::left, ImageDeckPanel::kGap,
                ImageDeckPanel::kWidth - deck_.getWidth(), Popover::Placement::above);
   else

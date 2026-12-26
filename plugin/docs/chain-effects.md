@@ -40,8 +40,8 @@ The header **EQ** toggle collapses the editor to the card overview, where **In**
 
 | Effect | Start here | Advanced |
 | --- | --- | --- |
-| **Delay** | **Time** sets the spacing from 10 to 2,000 ms. **Feedback** returns 0–90% for more repeats. **Sync** selects a beat division. Defaults to 375 ms, 35% feedback and 25% mix. | **Host** and **Tempo** set the clock. **Low cut** and **High cut** thin or darken repeats. **Bounce** moves them between sides. **Duck** brings the repeats down as you play and back up between notes. |
-| **Tape Echo** | Same timing and feedback controls, with a warmer return. Starts at 30% mix. | **Host**, **Tempo**, **Low cut** and **High cut** work as in Delay. **Drive** softens peaks. **Flutter** introduces slow drift and faster pitch movement. |
+| **Delay** | **Time** sets the spacing from 10 to 2,000 ms. **Feedback** returns 0–90% for more repeats. **Sync** selects a beat division. Defaults to 375 ms, 35% feedback and 25% mix. | **Host** and **Tempo** set the clock. **Low cut** and **High cut** thin or darken repeats. **Bounce** moves them between sides. **Width** collapses the wet stereo field toward mono (0–100%, default 100%). **Duck** brings the repeats down as you play and back up between notes. |
+| **Tape Echo** | Same timing and feedback controls, with a warmer return. Starts at 30% mix. | **Host**, **Tempo**, **Low cut**, **High cut** and **Width** work as in Delay. **Drive** softens peaks. **Flutter** introduces slow drift and faster pitch movement. |
 | **Reverb** | **Decay** sets a nominal 0.3–12 s decay time. **Size** changes reflection spacing. Lower **Damping** in Hz for a darker tail. Starts at 2.4 s and 25% mix. | **Pre-delay** leaves 0–200 ms before the room response. **Width** narrows the stereo return. **Low cut** keeps bass out of the room. |
 
 ### Playing to tempo
@@ -54,7 +54,7 @@ Try **Bounce 100%** after the amp with a centred guitar and a stereo output. The
 
 ## Modulation
 
-**Rate** is cycles per second. **Depth** sets how far the sound moves. For stereo movement increase **Phase** to offset the right side by up to 180°. Feedback on Chorus, Flanger and Phaser can go from −90% to +90%. Negative values reverse the returning signal's polarity.
+**Rate** is cycles per second. **Depth** sets how far the sound moves. For stereo movement increase **Phase** to offset the right side by up to 180°. **Width** narrows the wet stereo field from 100% (unchanged) down to 0% (mono). Feedback on Chorus, Flanger and Phaser can go from −90% to +90%. Negative values reverse the returning signal's polarity.
 
 | Effect | Start here | Advanced |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Pitch voices use overlapping, waveform-matched taps. Try a short **Window** for 
 - In **MIDI Mapping**, learn **Block N Power** for a footswitch. For a Pitch Pedal, select its position and move a continuous MIDI CC pedal. Values 0 and 127 reach heel and toe. The last CC per position in an audio block wins. A sweep does not fill the undo history.
 - Mappings follow positions along each path, including the shared head and tail. Check them after a move. The editor offers Power for the first 12 positions and expression wherever a Pitch Pedal occupies one of the first 64. Block settings stay in the rig. They add no global automation parameters.
 - Drag, duplicate or paste like other blocks. Try one delay before a branch, a different effect in each lane, or a room after the merge. Each copy starts with empty history.
-- In a branched stereo rig the shared head and each parallel lane carry one channel. Use the shared tail for a stereo return. A single-voice amp after an effect receives both sides summed at half gain per side. Post-chain Spread fades to the centre of a stereo effect return. A fully wet mono amp ends that return, so a stereo cabinet after the amp keeps its usual left-channel feed into Spread.
+- In a branched stereo rig the shared head and each parallel lane carry one channel. Use the shared tail for a stereo return. A single-voice amp after an effect receives both sides summed at half gain per side. Post-chain Spread doubles the mid of a stereo effect return while preserving its original side. A fully wet mono amp ends that return, so a stereo cabinet after the amp keeps its usual left-channel feed into Spread.
 - **Dual Mono** keeps two players independent. Each side has its own pitch analysis, room and duck detector. Bounce and stereo phase offsets are inactive. Dual Mono requires stereo input and output. With a single output and a single chain, the two input channels are averaged before processing.
 
 ## Saving and host behaviour

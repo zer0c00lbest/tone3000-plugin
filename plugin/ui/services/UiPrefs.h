@@ -43,6 +43,8 @@ public:
   juce::String get(const juce::String& key, const juce::String& fallback = {}) const;
   bool getBool(const juce::String& key, bool fallback) const;
   juce::var getJson(const juce::String& key) const;
+  // True for the process-wide properties file (false for the testbed's memory prefs).
+  bool isPersistent() const { return file_ != nullptr; }
   void set(const juce::String& key, const juce::String& value);
   void setBool(const juce::String& key, bool value) { set(key, value ? "true" : "false"); }
   void setJson(const juce::String& key, const juce::var& value);
@@ -62,8 +64,11 @@ public:
   static constexpr const char* kShowGateControl = "t3k.showGateControl";
   static constexpr const char* kShowPitchControl = "t3k.showPitchControl";
   static constexpr const char* kShowChainEffects = "t3k.showChainEffects";
-  // Settings → Real Mono: disable the default hidden stereo Spread in mono mode.
+  // Settings → Real Mono: disable the wide two-voice mono engine.
   static constexpr const char* kRealMono = "t3k.realMono";
+  // The mono Spread power choice, mirrored here so wide mono starts with
+  // Spread on in the standalone while the normal Spread button can turn it off.
+  static constexpr const char* kMonoSpreadOn = "t3k.monoSpreadOn";
   static constexpr const char* kShowPlugins = "t3k.showPlugins";
   static constexpr const char* kShowPresetPcNumbers = "t3k.showPresetPcNumbers";
   static constexpr const char* kTunerMuted = "t3k.tunerMuted";

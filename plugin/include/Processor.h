@@ -497,10 +497,11 @@ public:
   bool isSpreadPre() const noexcept { return spreadPre.load(std::memory_order_relaxed); }
 
   // Wide mono (the default from Plugin Settings → Real Mono off): a mono
-  // chain is secretly a two-channel Spread chain. Built-in stereo effects
-  // keep their stereo image through the NAM voices, and Spread runs as if
-  // its power switch were always on (Post, or Pre when set). Off restores
-  // the old true-mono chain. A machine-wide setting, applied by the editor.
+  // chain keeps two NAM voices alive so built-in stereo effects and stereo
+  // IRs retain their image through amps. Spread's own power switch still
+  // decides whether it adds its ADT double (Post, or Pre when set). Off
+  // restores the old one-voice mono chain. Applied by the editor from the
+  // machine-wide Real Mono preference.
   void setMonoAutoStereo(bool enabled);
   bool isMonoAutoStereo() const noexcept {
     return monoAutoStereo.load(std::memory_order_relaxed);
@@ -1419,8 +1420,8 @@ private:
   NamEngine::Voices rtNamVoices = NamEngine::Voices::One;
   // Wide mono this callback: a mono chain on a stereo rig with the wide
   // mono setting on. It always runs both NAM voices so stereo effect
-  // returns survive an amp, and Spread doubles after the chain (unless
-  // its placement is Pre, where the normal pre-Spread path takes over).
+  // returns survive an amp; Spread still follows its normal power switch
+  // and placement (Post widePost in processImageStage, or the usual Pre path).
   bool rtMonoWide = false;
   // The chain's two channels carry two different signals this callback, one
   // per voice: Dual Mono, or Spread Pre powered with its second voice awake.
@@ -1753,7 +1754,8 @@ private:
   //    right before they are summed (see processImageStage).
   Spread spread;
   std::atomic<bool> spreadPre{false};  // placement; see setSpreadPre
-  // Wide mono setting; off = true mono. See setMonoAutoStereo.
+  // Wide mono voice engine; the Real Mono setting turns it off. Spread has
+  // its own normal spreadEnabled parameter. See setMonoAutoStereo.
   std::atomic<bool> monoAutoStereo{false};
   // The Real Mono setting: mono chain is one true-mono voice and never
   // Spreads, even if an old spreadEnabled parameter says on.

@@ -15,7 +15,7 @@ It starts from upstream `39e0060` and combines two upstream contributions by
 
 ## Wide mono is the default
 
-With **Real Mono** off (default), **Mono** mode is a hidden stereo Spread chain: every NAM block runs two voices so stereo ping-pong Delay repeats, stereo Reverb fields and other two-channel effects keep their image through the amp, and post-chain Spread adds its ADT double while preserving that side. The Spread Offset and advanced deck stay available.
+With **Real Mono** off (default), **Mono** mode runs the wide two-voice engine: every NAM block runs two voices so stereo ping-pong Delay repeats, stereo Reverb fields and other two-channel effects keep their image through the amp. Spread is still its own normal on/off switch and defaults on in the standalone; while on it adds its ADT double and preserves that side, while off the effect stereo survives without it. Spread Offset and the advanced deck stay available, and stereo effects add a **Width** control to narrow their wet field.
 
 **Plugin Settings → Audio processing → Real Mono** turns this off for one NAM voice with no automatic Spread (a stereo effect or stereo IR can still make its own width).
 

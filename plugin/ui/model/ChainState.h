@@ -206,11 +206,11 @@ struct ChainState {
   // Spread's placement on a mono chain: before the chain (each side of the
   // double runs the chain on its own voice) or after it.
   bool spreadPre = false;
-  // Mono chains run as a hidden two-voice Spread chain unless Real Mono is
-  // on (see Processor::setMonoAutoStereo): stereo image, balance and the
-  // stereo output meter work as if Spread's power were on.
+  // Mono chains run the wide two-voice engine unless Real Mono is on (see
+  // Processor::setMonoAutoStereo): stereo effect returns survive amps, and
+  // Spread remains the normal spreadEnabled switch.
   bool monoAutoStereo = false;
-  // Settings → Real Mono: force true mono and ignore Spread in mono mode.
+  // Settings → Real Mono: one-voice mono chain, Spread ignored.
   bool realMono = false;
   // An enabled IR block is running in true stereo, so the output is stereo
   // even on a mono chain. The output meter splits while this is set.
@@ -265,8 +265,11 @@ inline OutputImage outputImage(const ChainState& chain, bool spreadEnabled) {
   if (chain.dualMonoActive) return OutputImage::twoVoices;
   if (!chain.stereoOutput) return OutputImage::mono;
   if (chain.realMono) return OutputImage::mono;
-  if (!spreadEnabled && !chain.monoAutoStereo) return OutputImage::mono;
-  return chain.spreadPre ? OutputImage::spreadPre : OutputImage::spread;
+  if (spreadEnabled) return chain.spreadPre ? OutputImage::spreadPre : OutputImage::spread;
+  // Wide mono has two live voices (and preserves stereo effect/IR returns)
+  // even with Spread's power off; the normal switch only controls Spread.
+  if (chain.monoAutoStereo) return OutputImage::twoVoices;
+  return OutputImage::mono;
 }
 
 // Payload of `getMeterLevels` (dB, -60 floor).

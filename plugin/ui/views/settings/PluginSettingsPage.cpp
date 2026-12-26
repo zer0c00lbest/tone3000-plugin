@@ -135,8 +135,8 @@ PluginSettingsPage::PluginSettingsPage(Services& services)
                  "Spreads the work across CPU cores for more headroom: stereo chains process in parallel, and "
                  "oversampled NAM models split across cores. Doesn't change the sound."),
       realMono_("Real Mono",
-                "Mono mode normally runs a hidden stereo Spread and keeps the effects' stereo image. "
-                "Turn this on to run a plain one-voice mono chain: no automatic Spread, no second NAM voice."),
+                "Mono mode normally runs two NAM voices so stereo effects keep their image through amps. "
+                "Turn this on for a plain one-voice mono chain; Spread is ignored."),
       midi_("MIDI Mapping",
             "Control the plugin from pedals and knobs. Mappings are saved with the plugin and work in your DAW too."),
       midiSection_(services),
