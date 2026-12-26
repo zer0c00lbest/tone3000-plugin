@@ -642,19 +642,23 @@ if (WIN32)
     # Prevent windows.h min/max macros from breaking std::min/std::max in AudioDSPTools and plugin code
     target_compile_definitions(${PROJECT_NAME} PUBLIC NOMINMAX)
     if (NOT HEADLESS)
-        # ASIO driver support in the standalone's audio settings. JUCE keeps
-        # ASIO off by default because it needs Steinberg's ASIO SDK headers,
-        # which are a separate (non-redistributable) download:
-        # https://www.steinberg.net/asiosdk. Extract it and pass
-        # -DASIO_SDK_PATH=<dir> (CI does this automatically). Without the SDK
-        # the build still works, just without an ASIO option in the device list.
+        # ASIO driver support in the standalone's audio settings. JUCE ships
+        # the ASIO SDK headers under its own module and, with JUCE_ASIO=1,
+        # includes that bundled copy. An external SDK is optional: pass
+        # -DASIO_SDK_PATH=<dir> (the directory holding common/iasiodrv.h) to
+        # use it instead. Previously this gate required the external SDK, so
+        # an ordinary local build quietly lost ASIO.
         set(ASIO_SDK_PATH "" CACHE PATH "Path to the Steinberg ASIO SDK (enables JUCE_ASIO)")
+        set(_juce_bundled_asio "${CMAKE_CURRENT_SOURCE_DIR}/../libs/juce/modules/juce_audio_devices/native/asio/iasiodrv.h")
         if (ASIO_SDK_PATH AND EXISTS "${ASIO_SDK_PATH}/common/iasiodrv.h")
-            target_compile_definitions(${PROJECT_NAME} PUBLIC JUCE_ASIO=1)
+            target_compile_definitions(${PROJECT_NAME} PUBLIC JUCE_ASIO=1 JUCE_ASIO_USE_EXTERNAL_SDK=1)
             target_include_directories(${PROJECT_NAME} PUBLIC "${ASIO_SDK_PATH}/common")
             message(STATUS "ASIO enabled (SDK: ${ASIO_SDK_PATH})")
+        elseif (EXISTS "${_juce_bundled_asio}")
+            target_compile_definitions(${PROJECT_NAME} PUBLIC JUCE_ASIO=1)
+            message(STATUS "ASIO enabled (bundled JUCE headers)")
         else()
-            message(STATUS "ASIO disabled; set ASIO_SDK_PATH to the Steinberg ASIO SDK to enable it")
+            message(STATUS "ASIO disabled: JUCE's asio/iasiodrv.h was not found")
         endif()
     endif()
 endif()
